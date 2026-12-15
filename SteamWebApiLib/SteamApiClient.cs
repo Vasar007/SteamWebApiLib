@@ -29,9 +29,6 @@ namespace SteamWebApiLib
     /// </summary>
     public sealed class SteamApiClient : IDisposable
     {
-        /// <summary>
-        /// An HTTP client to use if pooling connections.
-        /// </summary>
         private readonly HttpClient _httpClient;
         private readonly HttpClient _catalogClient;
 
@@ -41,21 +38,15 @@ namespace SteamWebApiLib
         private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/" +
             "?include_games=true&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
 
-        /// <summary>
-        /// Contains additional data which client uses in requests.
-        /// </summary>
         private readonly SteamApiConfig _config;
 
-        /// <summary>
-        /// Flag to detect redundant dispose calls.
-        /// </summary>
         private bool _disposedValue;
 
 
         /// <summary>
-        /// Initilaizes client to interact with Steam API.
+        /// Creates a reusable client for Steam requests.
         /// </summary>
-        /// <param name="config">Client configuration.</param>
+        /// <param name="config">Client settings. Pass null to use the defaults.</param>
         public SteamApiClient(SteamApiConfig config = null)
             : this(config, new HttpClientHandler(), CreateCatalogHandler())
         {
@@ -82,10 +73,12 @@ namespace SteamWebApiLib
 
 
         /// <summary>
-        /// Reads all pages of the Steam Store catalog. Set <see cref="SteamApiConfig.ApiKey"/> first.
+        /// Reads the complete Steam Store catalog. If a page fails, the call returns no partial list.
         /// </summary>
-        /// <param name="token">Cancels the catalog request.</param>
+        /// <remarks>Set <see cref="SteamApiConfig.ApiKey"/> and keep the default Web API address.</remarks>
+        /// <param name="token">Cancels the request and any retry delay.</param>
         /// <returns>App IDs and names in catalog order.</returns>
+        /// <exception cref="InvalidOperationException">The API key or Web API address is invalid.</exception>
         public async Task<SteamAppBriefInfoList> GetAppListAsync(CancellationToken token = default)
         {
             token.ThrowIfCancellationRequested();
@@ -146,11 +139,11 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves reviews data for the specified application.
-        /// </summary>  
-        /// <param name="request">A set of parameters for request.</param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>Reviews data for specified steam application.</returns>
+        /// Reads one page of reviews. Pass the returned cursor to request the next page.
+        /// </summary>
+        /// <param name="request">App ID, review filters and page selection.</param>
+        /// <param name="token">Cancels the request and any retry delay.</param>
+        /// <returns>A page of reviews. An empty list is valid.</returns>
         public async Task<ReviewsResponse> GetReviewsAsync(GetReviewsRequest request,
             CancellationToken token = default)
         {
@@ -189,11 +182,10 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves news data for the specified application.
-        /// </summary>  
-        /// <param name="request">A set of parameters for request.</param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>News for specified steam application.</returns>
+        /// Reads news for the requested app.
+        /// </summary>
+        /// <param name="request">App ID and news filters.</param>
+        /// <param name="token">Cancels the request and any retry delay.</param>
         public async Task<SteamAppNews> GetAppNewsAsync(GetNewsRequest request,
             CancellationToken token = default)
         {
@@ -228,26 +220,23 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves details for the specified application.
-        /// </summary>  
-        /// <param name="appId">Steam App ID.</param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>Details for an application in the steam store.</returns>
+        /// Reads app details.
+        /// </summary>
+        /// <param name="appId">Steam app ID.</param>
+        /// <param name="token">Cancels the request and any retry delay.</param>
+        /// <returns>Store details. A missing price does not mean the app is free.</returns>
         public async Task<SteamApp> GetSteamAppAsync(int appId, CancellationToken token = default)
         {
             return await GetSteamAppAsync(appId, CountryCode.Unknown, Language.Unknown, token);
         }
 
         /// <summary>
-        /// Retrieves details for the specified application. Some of the data in response may vary 
-        /// for a given country code.
-        /// </summary>  
-        /// <param name="appId">Steam App ID.</param>
-        /// <param name="countryCode">
-        /// Two letter country code to customise currency and date values.
-        /// </param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>Details for an application in the steam store.</returns>
+        /// Reads app details for a store region.
+        /// </summary>
+        /// <param name="appId">Steam app ID.</param>
+        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+        /// <param name="token">Cancels the request and any retry delay.</param>
+        /// <returns>Store details. A missing price does not mean the app is free.</returns>
         public async Task<SteamApp> GetSteamAppAsync(int appId, CountryCode countryCode,
             CancellationToken token = default)
         {
@@ -255,19 +244,13 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves details for the specified application. Some of the data in response may vary 
-        /// for a given country code and language.
-        /// </summary>  
-        /// <param name="appId">Steam App ID.</param>
-        /// <param name="countryCode">
-        /// Two letter country code to customise currency and date values.
-        /// </param>
-        /// <param name="language">
-        /// Full name of the language in english used for string localization e.g. title, 
-        /// description, release dates.
-        /// </param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>Details for an application in the steam store.</returns>
+        /// Reads app details for a store region and language.
+        /// </summary>
+        /// <param name="appId">Steam app ID.</param>
+        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+        /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
+        /// <param name="token">Cancels the request and any retry delay.</param>
+        /// <returns>Store details. A missing price does not mean the app is free.</returns>
         public async Task<SteamApp> GetSteamAppAsync(int appId, CountryCode countryCode,
             Language language, CancellationToken token = default)
         {
@@ -295,24 +278,19 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves a list of featured items.
-        /// </summary>  
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>A list of featured items in the steam store.</returns>
+        /// Reads featured apps by platform.
+        /// </summary>
+        /// <param name="token">Cancels the request and any retry delay.</param>
         public async Task<FeaturedApps> GetFeaturedAppsAsync(CancellationToken token = default)
         {
             return await GetFeaturedAppsAsync(CountryCode.Unknown, Language.Unknown, token);
         }
 
         /// <summary>
-        /// Retrieves a list of featured items. Some of the data in response may vary for a given 
-        /// country code.
-        /// </summary>  
-        /// <param name="countryCode">
-        /// Two letter country code to customise currency and date values.
-        /// </param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>A list of featured items in the steam store.</returns>
+        /// Reads featured apps by platform for a store region.
+        /// </summary>
+        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+        /// <param name="token">Cancels the request and any retry delay.</param>
         public async Task<FeaturedApps> GetFeaturedAppsAsync(CountryCode countryCode,
             CancellationToken token = default)
         {
@@ -320,18 +298,11 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves a list of featured items. Some of the data in response may vary for a given 
-        /// country code and language.
-        /// </summary>  
-        /// <param name="countryCode">
-        /// Two letter country code to customise currency and date values.
-        /// </param>
-        /// <param name="language">
-        /// Full name of the language in english used for string localization e.g. name, 
-        /// description.
-        /// </param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>A list of featured items in the steam store.</returns>
+        /// Reads featured apps by platform for a store region and language.
+        /// </summary>
+        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+        /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
+        /// <param name="token">Cancels the request and any retry delay.</param>
         public async Task<FeaturedApps> GetFeaturedAppsAsync(CountryCode countryCode,
             Language language, CancellationToken token = default)
         {
@@ -359,10 +330,9 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves a list of featured items, grouped by category.
-        /// </summary>  
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>A list of featured items, grouped by category, in the steam store.</returns>
+        /// Reads featured items by category.
+        /// </summary>
+        /// <param name="token">Cancels the request and any retry delay.</param>
         public async Task<FeaturedCategories> GetFeaturedCategoriesAsync(
             CancellationToken token = default)
         {
@@ -370,14 +340,10 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves a list of featured items, grouped by category. Some of the data in response 
-        /// may vary for a given country code.
-        /// </summary>  
-        /// <param name="countryCode">
-        /// Two letter country code to customise currency and date values.
-        /// </param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>A list of featured items, grouped by category, in the steam store.</returns>
+        /// Reads featured items by category for a store region.
+        /// </summary>
+        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+        /// <param name="token">Cancels the request and any retry delay.</param>
         public async Task<FeaturedCategories> GetFeaturedCategoriesAsync(CountryCode countryCode,
             CancellationToken token = default)
         {
@@ -385,18 +351,11 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves a list of featured items, grouped by category. Some of the data in response 
-        /// may vary for a given country code and language.
-        /// </summary>  
-        /// <param name="countryCode">
-        /// Two letter country code to customise currency and date values.
-        /// </param>
-        /// <param name="language">
-        /// Full name of the language in english used for string localization e.g. name, 
-        /// description.
-        /// </param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>A list of featured items, grouped by category, in the steam store.</returns>
+        /// Reads featured items by category for a store region and language.
+        /// </summary>
+        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+        /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
+        /// <param name="token">Cancels the request and any retry delay.</param>
         public async Task<FeaturedCategories> GetFeaturedCategoriesAsync(CountryCode countryCode,
             Language language, CancellationToken token = default)
         {
@@ -424,11 +383,10 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves details for the specified package.
-        /// </summary>  
+        /// Reads package details.
+        /// </summary>
         /// <param name="packageId">Steam package ID.</param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>Details for a package in the steam store.</returns>
+        /// <param name="token">Cancels the request and any retry delay.</param>
         public async Task<PackageInfo> GetPackageInfoAsync(int packageId,
             CancellationToken token = default)
         {
@@ -437,15 +395,11 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves details for the specified package. Some of the data in response may vary for 
-        /// a given country code.
-        /// </summary>  
+        /// Reads package details for a store region.
+        /// </summary>
         /// <param name="packageId">Steam package ID.</param>
-        /// <param name="countryCode">
-        /// Two letter country code to customise currency and date values.
-        /// </param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>Details for a package in the steam store.</returns>
+        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+        /// <param name="token">Cancels the request and any retry delay.</param>
         public async Task<PackageInfo> GetPackageInfoAsync(int packageId, CountryCode countryCode,
             CancellationToken token = default)
         {
@@ -453,19 +407,12 @@ namespace SteamWebApiLib
         }
 
         /// <summary>
-        /// Retrieves details for the specified package. Some of the data in response may vary for 
-        /// a given country code and language.
-        /// </summary>  
+        /// Reads package details for a store region and language.
+        /// </summary>
         /// <param name="packageId">Steam package ID.</param>
-        /// <param name="countryCode">
-        /// Two letter country code to customise currency and date values.
-        /// </param>
-        /// <param name="language">
-        /// Full name of the language in english used for string localization e.g. title, 
-        /// description, release dates.
-        /// </param>
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>Details for a package in the steam store.</returns>
+        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+        /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
+        /// <param name="token">Cancels the request and any retry delay.</param>
         public async Task<PackageInfo> GetPackageInfoAsync(int packageId, CountryCode countryCode,
             Language language, CancellationToken token = default)
         {
@@ -546,7 +493,7 @@ namespace SteamWebApiLib
         #region IDisposable Implementation
 
         /// <summary>
-        /// Clears managed resources. This class disposes only <see cref="HttpClient" />.
+        /// Disposes both the catalog and store HTTP clients.
         /// </summary>
         public void Dispose()
         {
