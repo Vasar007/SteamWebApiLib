@@ -53,7 +53,7 @@ namespace SteamWebApiLibTests
                 origin: CatalogFixture.Origin + ":443/",
                 retries: 1,
                 failure: HttpStatusCode.ServiceUnavailable,
-                retryBody: CatalogPages.Middle
+                retryBody: Middle
             ))
             {
                 // Act.
@@ -234,6 +234,7 @@ namespace SteamWebApiLibTests
                 // Assert.
                 await Assert.ThrowsAsync<ObjectDisposedException>(() => fixture.Client.GetAppListAsync());
                 await Assert.ThrowsAsync<ObjectDisposedException>(() => fixture.Client.GetFeaturedAppsAsync());
+                Assert.NotSame(fixture.OtherHandler, fixture.CatalogHandler);
                 Assert.Equal(0, fixture.OtherHandler.CallCount);
                 Assert.Equal(0, fixture.CatalogHandler.CallCount);
                 Assert.True(fixture.OtherHandler.IsDisposed);
