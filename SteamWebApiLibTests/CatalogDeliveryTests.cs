@@ -71,6 +71,17 @@ namespace SteamWebApiLibTests
         }
 
         [Fact]
+        public async Task GetAppListAsync_CancelDuringSecondPageBody_StopsReading()
+        {
+            using var fixture = new CatalogDeliveryFixture(FirstPage, CancelBody);
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Client.GetAppListAsync(fixture.Token));
+
+            Assert.True(fixture.Token.IsCancellationRequested);
+            AssertPages(fixture, All, All + NextPage);
+        }
+
+        [Fact]
         public async Task GetAppListAsync_CancelDuringSecondPageRetry_StopsTheTransportAndTheCaller()
         {
             using var fixture = new CatalogDeliveryFixture(FirstPage, Unavailable, Cancel);

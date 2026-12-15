@@ -54,6 +54,54 @@ namespace SteamWebApiLibTests
         }
 
         [Fact]
+        public void CreateWithHandlers_RejectsCookiesOnHttpClientHandler()
+        {
+            using var ordinary = new HttpClientHandler();
+            using var catalog = new HttpClientHandler { AllowAutoRedirect = false };
+
+            Assert.Throws<ArgumentException>(
+                "catalogHandler",
+                () => SteamApiClient.CreateWithHandlers(new SteamApiConfig(), ordinary, catalog)
+            );
+        }
+
+        [Fact]
+        public void CreateWithHandlers_RejectsRedirectsOnSocketsTransport()
+        {
+            using var ordinary = new HttpClientHandler();
+            using var catalog = new SocketsHttpHandler { UseCookies = false };
+
+            Assert.Throws<ArgumentException>(
+                "catalogHandler",
+                () => SteamApiClient.CreateWithHandlers(new SteamApiConfig(), ordinary, catalog)
+            );
+        }
+
+        [Fact]
+        public void CreateWithHandlers_RejectsMissingInnerTransport()
+        {
+            using var ordinary = new HttpClientHandler();
+            using var catalog = new HandlerProbe();
+
+            Assert.Throws<ArgumentException>(
+                "catalogHandler",
+                () => SteamApiClient.CreateWithHandlers(new SteamApiConfig(), ordinary, catalog)
+            );
+        }
+
+        [Fact]
+        public void Dispose_StillReleasesTheCatalogIfTheOtherHandlerThrows()
+        {
+            var ordinary = new HandlerProbe(new HttpClientHandler()) { ThrowOnDispose = true };
+            var catalog = new HandlerProbe(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+            using var client = SteamApiClient.CreateWithHandlers(new SteamApiConfig(), ordinary, catalog);
+
+            Assert.Throws<InvalidOperationException>(client.Dispose);
+
+            Assert.True(catalog.IsDisposed);
+        }
+
+        [Fact]
         public void Dispose_OwnsBothIndependentChains()
         {
             var ordinary = new HandlerProbe(new HttpClientHandler());

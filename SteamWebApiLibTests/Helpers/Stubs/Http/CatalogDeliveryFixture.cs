@@ -17,6 +17,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
         Redirect,
         Unavailable,
         BrokenErrorBody,
+        CancelBody,
         Cancel,
     }
 
@@ -80,6 +81,11 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
                     {
                         Content = new BrokenContent(),
                     };
+                case CatalogReply.CancelBody:
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new CancelingContent(_caller),
+                    };
                 case CatalogReply.Cancel:
                     _caller.Cancel();
                     TransportCanceled = token.IsCancellationRequested;
@@ -103,6 +109,31 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
         {
             Client.Dispose();
             _caller.Dispose();
+        }
+    }
+
+    internal sealed class CancelingContent(CancellationTokenSource caller) : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            throw new InvalidOperationException("The read did not supply a cancellation token.");
+        }
+
+        protected override Task SerializeToStreamAsync(
+            Stream stream,
+            TransportContext? context,
+            CancellationToken cancellationToken
+        )
+        {
+            caller.Cancel();
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("The body read ignored caller cancellation.");
+        }
+
+        protected override Boolean TryComputeLength(out Int64 length)
+        {
+            length = 0;
+            return false;
         }
     }
 

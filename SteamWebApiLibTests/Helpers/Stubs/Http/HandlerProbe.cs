@@ -8,6 +8,11 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
     internal sealed class HandlerProbe : DelegatingHandler
     {
         public Boolean IsDisposed { get; private set; }
+        public Boolean ThrowOnDispose { get; init; }
+
+        public HandlerProbe()
+        {
+        }
 
         public HandlerProbe(HttpMessageHandler inner)
             : base(inner)
@@ -26,6 +31,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
         {
             IsDisposed = true;
             base.Dispose(disposing);
+            if (disposing && ThrowOnDispose) throw new InvalidOperationException("Handler disposal failed.");
         }
     }
 }
