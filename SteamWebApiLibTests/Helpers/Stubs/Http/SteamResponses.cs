@@ -28,7 +28,9 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
         public const Int32 FeaturedAppsPerPlatform = 10;
 
         private const String FeaturedItem = @"{
-            ""id"": $id, ""type"": 0, ""name"": ""Game $id"", ""currency"": ""USD"",
+            ""id"": $id, ""type"": 1, ""name"": ""Game $id"", ""currency"": ""USD"",
+            ""discounted"": true, ""discount_percent"": 25, ""original_price"": 1900, ""final_price"": 1425,
+            ""discount_expiration"": 1700000000, ""controller_support"": ""full"",
             ""header_image"": ""https://images.invalid/header.jpg"",
             ""large_capsule_image"": ""https://images.invalid/large.jpg"",
             ""small_capsule_image"": ""https://images.invalid/small.jpg""
@@ -57,7 +59,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
                 ""page_image"": ""https://images.invalid/page.jpg"",
                 ""small_logo"": ""https://images.invalid/logo.jpg"",
                 ""apps"": [{ ""id"": 322330, ""name"": ""Survival game"" }],
-                ""price"": { ""currency"": ""USD"", ""discount_percent"": 20 },
+                ""price"": { ""currency"": ""USD"", ""initial"": 500, ""final"": 400, ""discount_percent"": 20 },
                 ""platforms"": { ""windows"": true }, ""controller"": { ""full_gamepad"": true },
                 ""release_date"": { ""coming_soon"": false, ""date"": ""21 Apr, 2016"" }
             } }
@@ -76,6 +78,8 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             ""$id"": { ""success"": true, ""data"": {
                 ""steam_appid"": $id, ""type"": ""game"", ""name"": ""Adventure $id"",
                 ""required_age"": 12, ""supported_languages"": ""English, German"",
+                ""price_overview"": { ""currency"": ""USD"", ""initial"": 1900, ""final"": 1425 },
+                ""controller_support"": ""partial"", ""mac_requirements"": [],
                 ""short_description"": ""An adventure"", ""about_the_game"": ""Explore an island."",
                 ""detailed_description"": ""Find the treasure on the island."",
                 ""developers"": [""Studio""], ""publishers"": [""Publisher""],
