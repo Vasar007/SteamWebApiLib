@@ -128,9 +128,11 @@ namespace SteamWebApiLibTests
 
         [Theory]
         [ClassData(typeof(InvalidCatalogConfigurationCases))]
-        public async Task GetAppListAsync_InvalidConfiguration_FailsBeforeSending(String key, String origin)
+        public async Task GetAppListAsync_InvalidConfiguration_FailsBeforeSending(String problem)
         {
             // Arrange.
+            var key = InvalidCatalogConfigurationCases.GetKey(problem);
+            var origin = InvalidCatalogConfigurationCases.GetOrigin(problem);
             var handler = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(SteamResponses.AppList));
             using (var client = CreateClient(handler, key, origin))
             {

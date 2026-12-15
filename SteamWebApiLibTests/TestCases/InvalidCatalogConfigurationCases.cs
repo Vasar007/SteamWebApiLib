@@ -5,30 +5,46 @@ namespace SteamWebApiLibTests.TestCases
 {
     internal sealed class InvalidCatalogConfigurationCases : List<Object[]>
     {
+        private static readonly Dictionary<String, String> InvalidKeys = new Dictionary<String, String>
+        {
+            { "Null key", null },
+            { "Empty key", String.Empty },
+            { "Blank key", " " },
+            { "Short key", "short" },
+            { "Key with nonhex digits", new String('z', 32) },
+            { "Long key", new String('a', 33) },
+            { "Key with line break", new String('a', 30) + "\r\n" }
+        };
+
+        private static readonly Dictionary<String, String> InvalidOrigins = new Dictionary<String, String>
+        {
+            { "Plain HTTP", "http://api.steampowered.com" },
+            { "Different host", StoreCatalogTests.Origin + ".invalid" },
+            { "Different port", StoreCatalogTests.Origin + ":444" },
+            { "User in URL", "https://user@api.steampowered.com" }
+        };
+
         public InvalidCatalogConfigurationCases()
         {
-            AddInvalidKey(null);
-            AddInvalidKey(String.Empty);
-            AddInvalidKey(" ");
-            AddInvalidKey("short");
-            AddInvalidKey(new String('z', 32));
-            AddInvalidKey(new String('a', 33));
-            AddInvalidKey(new String('a', 30) + "\r\n");
+            foreach (var problem in InvalidKeys.Keys)
+            {
+                Add(new Object[] { problem });
+            }
 
-            AddInvalidOrigin("http://api.steampowered.com");
-            AddInvalidOrigin(StoreCatalogTests.Origin + ".invalid");
-            AddInvalidOrigin(StoreCatalogTests.Origin + ":444");
-            AddInvalidOrigin("https://user@api.steampowered.com");
+            foreach (var problem in InvalidOrigins.Keys)
+            {
+                Add(new Object[] { problem });
+            }
         }
 
-        private void AddInvalidKey(String key)
+        public static String GetKey(String problem)
         {
-            Add(new Object[] { key, StoreCatalogTests.Origin });
+            return InvalidKeys.TryGetValue(problem, out var key) ? key : StoreCatalogTests.TestKey;
         }
 
-        private void AddInvalidOrigin(String origin)
+        public static String GetOrigin(String problem)
         {
-            Add(new Object[] { StoreCatalogTests.TestKey, origin });
+            return InvalidOrigins.TryGetValue(problem, out var origin) ? origin : StoreCatalogTests.Origin;
         }
     }
 }
