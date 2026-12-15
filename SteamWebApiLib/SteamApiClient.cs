@@ -34,6 +34,8 @@ namespace SteamWebApiLib
         private readonly HttpClient _httpClient;
         private readonly HttpClient _catalogClient;
 
+        internal HttpMessageHandler CatalogHandler { get; }
+
         private const string CatalogOrigin = "https://api.steampowered.com";
         private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/" +
             "?include_games=true&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
@@ -69,11 +71,12 @@ namespace SteamWebApiLib
         {
         }
 
-        private SteamApiClient(SteamApiConfig config, HttpMessageHandler handler, HttpMessageHandler catalogHandler)
+        internal SteamApiClient(SteamApiConfig config, HttpMessageHandler handler, HttpMessageHandler catalogHandler)
         {
             _config = config ?? new SteamApiConfig();
             _httpClient = new HttpClient(handler);
-            _catalogClient = new HttpClient(catalogHandler ?? handler, disposeHandler: catalogHandler != null);
+            CatalogHandler = catalogHandler ?? handler;
+            _catalogClient = new HttpClient(CatalogHandler, disposeHandler: CatalogHandler != handler);
         }
 
 
@@ -121,7 +124,8 @@ namespace SteamWebApiLib
 
                     using (var stream = await response.Content.ReadAsStreamAsync())
                     {
-                        cursor = CatalogPageReader.Read(stream, apps, cursor, token);
+                        var charset = response.Content.Headers.ContentType?.CharSet;
+                        cursor = CatalogPageReader.Read(stream, charset, apps, cursor, token);
                     }
                 }
                 token.ThrowIfCancellationRequested();

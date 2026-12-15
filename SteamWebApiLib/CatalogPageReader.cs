@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Threading;
 using Newtonsoft.Json;
 using SteamWebApiLib.Exceptions;
@@ -11,9 +12,20 @@ namespace SteamWebApiLib
     {
         private const string InvalidPage = "Steam returned an incomplete catalog page.";
 
-        internal static int Read(Stream stream, List<SteamAppBriefInfo> apps, int cursor, CancellationToken token)
+        internal static int Read(Stream stream, string charset, List<SteamAppBriefInfo> apps, int cursor,
+            CancellationToken token)
         {
-            using (var input = new StreamReader(stream))
+            Encoding encoding;
+            try
+            {
+                encoding = string.IsNullOrEmpty(charset) ? Encoding.UTF8 : Encoding.GetEncoding(charset.Trim('"'));
+            }
+            catch (System.ArgumentException)
+            {
+                throw new SteamApiBadRequestException(InvalidPage);
+            }
+
+            using (var input = new StreamReader(stream, encoding))
             using (var reader = new JsonTextReader(input) { DateParseHandling = DateParseHandling.None })
             {
                 try
@@ -55,7 +67,10 @@ namespace SteamWebApiLib
                             foreach (var property in Fields(reader, names))
                             {
                                 if (property == "appid") app.AppId = ReadId(reader);
-                                if (property == "name") app.Name = reader.Value as string;
+                                if (property == "name" && reader.TokenType == JsonToken.String)
+                                {
+                                    app.Name = (string)reader.Value;
+                                }
                             }
                             if (app.AppId <= cursor || app.Name == null) throw new SteamApiBadRequestException(InvalidPage);
                             apps.Add(app);
