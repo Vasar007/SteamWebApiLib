@@ -5,21 +5,29 @@ using SteamWebApiLib.Models.AppDetails;
 
 namespace SteamWebApiLib.Models.Common
 {
-    // Steam sends integer cents, sometimes as a string.
+    /// <summary>
+    /// Converts integer cents or digit strings to currency units and writes integer cents.
+    /// </summary>
     public class SteamPriceStringConverter : JsonConverter
     {
         private const string InvalidPrice = "A Steam price must be a nonnegative integer in cents.";
 
+        /// <inheritdoc/>
         public override bool CanRead => true;
 
+        /// <inheritdoc/>
         public override bool CanWrite => true;
 
 
+        /// <summary>
+        /// Creates a new instance of <see cref="SteamPriceStringConverter"/>.
+        /// </summary>
         public SteamPriceStringConverter()
         {
         }
 
-        public override object ReadJson(JsonReader reader, Type objectType, object existingValue,
+        /// <inheritdoc/>
+        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue,
             JsonSerializer serializer)
         {
             if (reader.TokenType == JsonToken.Null && objectType == typeof(double?))
@@ -44,7 +52,8 @@ namespace SteamWebApiLib.Models.Common
             throw new JsonSerializationException(InvalidPrice);
         }
 
-        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        /// <inheritdoc/>
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
         {
             if (value == null)
             {
@@ -62,26 +71,35 @@ namespace SteamWebApiLib.Models.Common
             writer.WriteValue((long)cents);
         }
 
+        /// <inheritdoc/>
         public override bool CanConvert(Type objectType)
         {
             return objectType == typeof(double) || objectType == typeof(double?);
         }
     }
 
-    // Converts a string to a ControllerSupport enum
+    /// <summary>
+    /// Reads the controller support level from a Steam string.
+    /// </summary>
     public class ControllerSupportConverter : JsonConverter
     {
+        /// <inheritdoc/>
         public override bool CanRead => true;
 
+        /// <inheritdoc/>
         public override bool CanConvert(Type t) =>
             t == typeof(ControllerSupport) || t == typeof(ControllerSupport?);
 
 
+        /// <summary>
+        /// Creates a new instance of <see cref="ControllerSupportConverter"/>.
+        /// </summary>
         public ControllerSupportConverter()
         {
         }
 
-        public override object ReadJson(JsonReader reader, Type t, object existingValue,
+        /// <inheritdoc/>
+        public override object? ReadJson(JsonReader reader, Type t, object? existingValue,
             JsonSerializer serializer)
         {
             if (reader.TokenType == JsonToken.Null) return null;
@@ -95,24 +113,32 @@ namespace SteamWebApiLib.Models.Common
             return null;
         }
 
-        public override void WriteJson(JsonWriter writer, object untypedValue,
+        /// <inheritdoc/>
+        public override void WriteJson(JsonWriter writer, object? untypedValue,
             JsonSerializer serializer)
         {
             throw new NotImplementedException();
         }
     }
 
-    // Converts an epoch string to a datetime object
+    /// <summary>
+    /// Reads Unix time in seconds as a UTC date and time.
+    /// </summary>
     public class EpochToDateTimeConverter : JsonConverter
     {
+        /// <inheritdoc/>
         public override bool CanRead => true;
 
 
+        /// <summary>
+        /// Creates a new instance of <see cref="EpochToDateTimeConverter"/>.
+        /// </summary>
         public EpochToDateTimeConverter()
         {
         }
 
-        public override object ReadJson(JsonReader reader, Type t, object existingValue,
+        /// <inheritdoc/>
+        public override object? ReadJson(JsonReader reader, Type t, object? existingValue,
             JsonSerializer serializer)
         {
             if (reader.TokenType == JsonToken.Null) return null;
@@ -126,42 +152,54 @@ namespace SteamWebApiLib.Models.Common
             return null;
         }
 
+        /// <inheritdoc/>
         public override bool CanConvert(Type objectType)
         {
             throw new NotImplementedException();
         }
 
-        public override void WriteJson(JsonWriter writer, object untypedValue,
+        /// <inheritdoc/>
+        public override void WriteJson(JsonWriter writer, object? untypedValue,
             JsonSerializer serializer)
         {
             throw new NotImplementedException();
         }
     }
 
-    // Returns a Requirements object if the provided data is valid, otherwise returns null
+    /// <summary>
+    /// Reads system requirements from an object. Other JSON shapes return null.
+    /// </summary>
     public class RequirementsConverter : JsonConverter
     {
+        /// <inheritdoc/>
         public override bool CanRead => true;
 
+        /// <inheritdoc/>
         public override bool CanWrite => false;
 
 
+        /// <summary>
+        /// Creates a new instance of <see cref="RequirementsConverter"/>.
+        /// </summary>
         public RequirementsConverter()
         {
         }
 
-        public override object ReadJson(JsonReader reader, Type objectType, object existingValue,
+        /// <inheritdoc/>
+        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue,
             JsonSerializer serializer)
         {
             if (reader.TokenType != JsonToken.StartObject) return null;
             return serializer.Deserialize<Requirements>(reader);
         }
 
-        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        /// <inheritdoc/>
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
         {
             throw new NotImplementedException();
         }
 
+        /// <inheritdoc/>
         public override bool CanConvert(Type objectType)
         {
             throw new NotImplementedException();

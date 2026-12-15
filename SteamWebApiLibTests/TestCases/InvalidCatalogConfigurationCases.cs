@@ -6,7 +6,7 @@ namespace SteamWebApiLibTests.TestCases
 {
     internal sealed class InvalidCatalogConfigurationCases : List<Object[]>
     {
-        private static readonly Dictionary<String, String> InvalidKeys = new Dictionary<String, String>
+        private static readonly Dictionary<String, String?> InvalidKeys = new Dictionary<String, String?>
         {
             { "Null key", null },
             { "Empty key", String.Empty },
@@ -38,7 +38,7 @@ namespace SteamWebApiLibTests.TestCases
             }
         }
 
-        public static String GetKey(String problem)
+        public static String? GetKey(String problem)
         {
             return InvalidKeys.TryGetValue(problem, out var key) ? key : CatalogFixture.TestKey;
         }

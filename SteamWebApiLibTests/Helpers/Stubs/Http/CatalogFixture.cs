@@ -20,7 +20,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
         private readonly Queue<HttpResponseMessage> _otherReplies = new Queue<HttpResponseMessage>();
         private readonly List<HttpRequestMessage> _requests = new List<HttpRequestMessage>();
         private readonly List<HttpResponseMessage> _responses = new List<HttpResponseMessage>();
-        private CancellationTokenSource _cancellation;
+        private CancellationTokenSource? _cancellation;
 
         public SteamApiClient Client { get; }
         public StubHttpMessageHandler CatalogHandler { get; }
@@ -97,7 +97,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             );
         }
 
-        public static CatalogFixture WithConfiguration(String key, String origin)
+        public static CatalogFixture WithConfiguration(String? key, String origin)
         {
             return new CatalogFixture(CreateConfig(key, origin), fixture => fixture.AddPage(SteamResponses.AppList));
         }
@@ -198,7 +198,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             }
         }
 
-        private static SteamApiConfig CreateConfig(String key = TestKey, String origin = Origin, Int32 retries = 0)
+        private static SteamApiConfig CreateConfig(String? key = TestKey, String origin = Origin, Int32 retries = 0)
         {
             return new SteamApiConfig
             {
@@ -209,7 +209,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             };
         }
 
-        private HttpResponseMessage AddPage(String body = null)
+        private HttpResponseMessage AddPage(String? body = null)
         {
             var page = body == null ? new HttpResponseMessage() : StubHttpMessageHandler.Json(body);
             _responses.Add(page);

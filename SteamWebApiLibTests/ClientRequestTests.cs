@@ -99,6 +99,7 @@ namespace SteamWebApiLibTests
 
                 // Assert.
                 Assert.Equal(cursor, first.Cursor);
+                Assert.NotNull(first.Reviews);
                 Assert.Empty(first.Reviews);
                 Assert.Equal(2, fixture.CallCount);
             }
@@ -120,6 +121,7 @@ namespace SteamWebApiLibTests
                 // Assert.
                 Assert.Equal(1, fixture.CallCount);
                 var expected = new[] { "Latam", "Vietnamese", "Indonesian" };
+                Assert.NotNull(result.Reviews);
                 Assert.Equal(expected, result.Reviews.Select(review => review.Language.ToString()));
             }
         }
@@ -146,6 +148,7 @@ namespace SteamWebApiLibTests
 
                 // Assert.
                 Assert.Equal(1, fixture.CallCount);
+                Assert.NotNull(news.NewsItems);
                 Assert.Equal(SteamResponses.NewsTitle, Assert.Single(news.NewsItems).Title);
             }
         }

@@ -6,6 +6,9 @@ using SteamWebApiLib.Models.Common;
 
 namespace SteamWebApiLib.Models.AppDetails
 {
+    /// <summary>
+    /// Store details for one Steam app. The available fields depend on the app type and region.
+    /// </summary>
     public class SteamApp : IEquatable<SteamApp>
     {
         private static readonly JsonSerializerSettings SerializerSettings = new JsonSerializerSettings
@@ -18,122 +21,230 @@ namespace SteamWebApiLib.Models.AppDetails
             },
         };
 
+        /// <summary>
+        /// The store type, such as game or DLC.
+        /// </summary>
         [JsonProperty("type")]
-        public string Type { get; set; }
+        public string? Type { get; set; }
 
+        /// <summary>
+        /// The display name of the app.
+        /// </summary>
         [JsonProperty("name")]
-        public string Name { get; set; }
+        public string? Name { get; set; }
 
+        /// <summary>
+        /// The app ID on Steam.
+        /// </summary>
         [JsonProperty("steam_appid")]
         public int SteamAppId { get; set; }
 
+        /// <summary>
+        /// The age limit from the store.
+        /// </summary>
         [JsonProperty("required_age")]
         public int RequiredAge { get; set; }
 
+        /// <summary>
+        /// Whether the app is free.
+        /// </summary>
         [JsonProperty("is_free")]
         public bool IsFree { get; set; }
 
+        /// <summary>
+        /// The full store description, which can contain HTML.
+        /// </summary>
         [JsonProperty("detailed_description")]
-        public string DetailedDescription { get; set; }
+        public string? DetailedDescription { get; set; }
 
+        /// <summary>
+        /// The contents of the About section.
+        /// </summary>
         [JsonProperty("about_the_game")]
-        public string AboutTheGame { get; set; }
+        public string? AboutTheGame { get; set; }
 
+        /// <summary>
+        /// The summary on the store page.
+        /// </summary>
         [JsonProperty("short_description")]
-        public string ShortDescription { get; set; }
+        public string? ShortDescription { get; set; }
 
+        /// <summary>
+        /// The localized language list, which can contain HTML.
+        /// </summary>
         [JsonProperty("supported_languages")]
-        public string SupportedLanguages { get; set; }
+        public string? SupportedLanguages { get; set; }
 
+        /// <summary>
+        /// The header image URL.
+        /// </summary>
         [JsonProperty("header_image")]
-        public string HeaderImage { get; set; }
+        public string? HeaderImage { get; set; }
 
+        /// <summary>
+        /// The app's website.
+        /// </summary>
         [JsonProperty("website")]
-        public string Website { get; set; }
+        public string? Website { get; set; }
 
+        /// <summary>
+        /// System requirements for Windows.
+        /// </summary>
         [JsonProperty("pc_requirements", NullValueHandling = NullValueHandling.Ignore)]
         [JsonConverter(typeof(RequirementsConverter))]
-        public Requirements PcRequirements { get; set; }
+        public Requirements? PcRequirements { get; set; }
 
+        /// <summary>
+        /// System requirements for macOS.
+        /// </summary>
         [JsonProperty("mac_requirements", NullValueHandling = NullValueHandling.Ignore)]
         [JsonConverter(typeof(RequirementsConverter))]
-        public Requirements MacRequirements { get; set; }
+        public Requirements? MacRequirements { get; set; }
 
+        /// <summary>
+        /// System requirements for Linux.
+        /// </summary>
         [JsonProperty("linux_requirements", NullValueHandling = NullValueHandling.Ignore)]
         [JsonConverter(typeof(RequirementsConverter))]
-        public Requirements LinuxRequirements { get; set; }
+        public Requirements? LinuxRequirements { get; set; }
 
+        /// <summary>
+        /// The legal notice on the store page.
+        /// </summary>
         [JsonProperty("legal_notice")]
-        public string LegalNotice { get; set; }
+        public string? LegalNotice { get; set; }
 
+        /// <summary>
+        /// The names of the developers.
+        /// </summary>
         [JsonProperty("developers")]
-        public string[] Developers { get; set; }
+        public string[]? Developers { get; set; }
 
+        /// <summary>
+        /// The names of the publishers.
+        /// </summary>
         [JsonProperty("publishers")]
-        public string[] Publishers { get; set; }
+        public string[]? Publishers { get; set; }
 
+        /// <summary>
+        /// Regional price details for the app.
+        /// </summary>
         [JsonProperty("price_overview")]
-        public PriceOverview PriceOverview { get; set; }
+        public PriceOverview? PriceOverview { get; set; }
 
+        /// <summary>
+        /// IDs of packages available for this app.
+        /// </summary>
         [JsonProperty("packages")]
-        public long[] Packages { get; set; }
+        public long[]? Packages { get; set; }
 
+        /// <summary>
+        /// The purchase options grouped by the store.
+        /// </summary>
         [JsonProperty("package_groups")]
-        public PackageGroup[] PackageGroups { get; set; }
+        public PackageGroup[]? PackageGroups { get; set; }
 
+        /// <summary>
+        /// The platforms listed on the store page.
+        /// </summary>
         [JsonProperty("platforms")]
-        public Platforms Platforms { get; set; }
+        public Platforms? Platforms { get; set; }
 
+        /// <summary>
+        /// The store categories for this app.
+        /// </summary>
         [JsonProperty("categories")]
-        public Category[] Categories { get; set; }
+        public Category[]? Categories { get; set; }
 
+        /// <summary>
+        /// The genres for this app.
+        /// </summary>
         [JsonProperty("genres")]
-        public Genre[] Genres { get; set; }
+        public Genre[]? Genres { get; set; }
 
+        /// <summary>
+        /// The screenshots on the store page.
+        /// </summary>
         [JsonProperty("screenshots")]
-        public Screenshot[] Screenshots { get; set; }
+        public Screenshot[]? Screenshots { get; set; }
 
+        /// <summary>
+        /// Videos on the store page.
+        /// </summary>
         [JsonProperty("movies")]
-        public Movie[] Movies { get; set; }
+        public Movie[]? Movies { get; set; }
 
+        /// <summary>
+        /// The number of recommendations from Steam.
+        /// </summary>
         [JsonProperty("recommendations")]
-        public Recommendations Recommendations { get; set; }
+        public Recommendations? Recommendations { get; set; }
 
+        /// <summary>
+        /// Achievement details for the app.
+        /// </summary>
         [JsonProperty("achievements")]
-        public Achievements Achievements { get; set; }
+        public Achievements? Achievements { get; set; }
 
+        /// <summary>
+        /// The release status and date text.
+        /// </summary>
         [JsonProperty("release_date")]
-        public ReleaseDate ReleaseDate { get; set; }
+        public ReleaseDate? ReleaseDate { get; set; }
 
+        /// <summary>
+        /// Contact details for product support.
+        /// </summary>
         [JsonProperty("support_info")]
-        public SupportInfo SupportInfo { get; set; }
+        public SupportInfo? SupportInfo { get; set; }
 
+        /// <summary>
+        /// The URL of the store background image.
+        /// </summary>
         [JsonProperty("background")]
-        public string Background { get; set; }
+        public string? Background { get; set; }
 
+        /// <summary>
+        /// The level of controller support.
+        /// </summary>
         [JsonProperty("controller_support", NullValueHandling = NullValueHandling.Ignore)]
         [JsonConverter(typeof(ControllerSupportConverter))]
         public ControllerSupport? ControllerSupport { get; set; }
 
+        /// <summary>
+        /// The app IDs of downloadable content.
+        /// </summary>
         [JsonProperty("dlc")]
-        public int[] DLC { get; set; }
+        public int[]? DLC { get; set; }
 
+        /// <summary>
+        /// Review text on the store page.
+        /// </summary>
         [JsonProperty("reviews")]
-        public string Reviews { get; set; }
+        public string? Reviews { get; set; }
 
 
+        /// <summary>
+        /// Creates a new instance of <see cref="SteamApp"/>.
+        /// </summary>
         public SteamApp()
         {
         }
 
-        public static SteamApp FromJson(string json)
+        /// <summary>
+        /// Reads app details from a JSON object. A JSON null value returns null.
+        /// </summary>
+        public static SteamApp? FromJson(string json)
         {
             return JsonConvert.DeserializeObject<SteamApp>(json, SerializerSettings);
         }
 
         #region IEquatable<SteamApp> Implementation
 
-        public bool Equals(SteamApp other)
+        /// <summary>
+        /// Compares the Steam app ID and the app type.
+        /// </summary>
+        public bool Equals(SteamApp? other)
         {
             if (other is null) return false;
 
@@ -146,7 +257,8 @@ namespace SteamWebApiLib.Models.AppDetails
 
         #region Object Overridden Methods
 
-        public override bool Equals(Object obj)
+        /// <inheritdoc/>
+        public override bool Equals(Object? obj)
         {
             if (obj is null) return false;
 
@@ -155,9 +267,11 @@ namespace SteamWebApiLib.Models.AppDetails
             return Equals(personObj);
         }
 
+        /// <inheritdoc/>
         public override int GetHashCode() => SteamAppId.GetHashCode();
 
-        public override string ToString() => Name;
+        /// <inheritdoc/>
+        public override string? ToString() => Name;
 
         #endregion
     }

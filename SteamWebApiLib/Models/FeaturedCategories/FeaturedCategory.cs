@@ -4,25 +4,43 @@ using System;
 
 namespace SteamWebApiLib.Models.FeaturedCategories
 {
+    /// <summary>
+    /// A featured section and its store items.
+    /// </summary>
     public class FeaturedCategory : IEquatable<FeaturedCategory>
     {
+        /// <summary>
+        /// The category ID.
+        /// </summary>
         [JsonProperty("id")]
-        public string Id { get; set; }
+        public string? Id { get; set; }
 
+        /// <summary>
+        /// The display name of the category.
+        /// </summary>
         [JsonProperty("name")]
-        public string Name { get; set; }
-        
+        public string? Name { get; set; }
+
+        /// <summary>
+        /// Items in display order.
+        /// </summary>
         [JsonProperty("items")]
-        public SteamAppInfo[] Items { get; set; }
+        public SteamAppInfo?[]? Items { get; set; }
 
 
+        /// <summary>
+        /// Creates a new instance of <see cref="FeaturedCategory"/>.
+        /// </summary>
         public FeaturedCategory()
         {
         }
 
         #region IEquatable<FeaturedCategory> Implementation
 
-        public bool Equals(FeaturedCategory other)
+        /// <summary>
+        /// Compares the category IDs.
+        /// </summary>
+        public bool Equals(FeaturedCategory? other)
         {
             if (other is null) return false;
 
@@ -35,7 +53,8 @@ namespace SteamWebApiLib.Models.FeaturedCategories
 
         #region Object Overridden Methods
 
-        public override bool Equals(Object obj)
+        /// <inheritdoc/>
+        public override bool Equals(Object? obj)
         {
             if (obj is null) return false;
 
@@ -44,9 +63,11 @@ namespace SteamWebApiLib.Models.FeaturedCategories
             return Equals(personObj);
         }
 
-        public override int GetHashCode() => Id.GetHashCode();
+        /// <inheritdoc/>
+        public override int GetHashCode() => Id?.GetHashCode() ?? 0;
 
-        public override string ToString() => Name;
+        /// <inheritdoc/>
+        public override string? ToString() => Name;
 
         #endregion
     }

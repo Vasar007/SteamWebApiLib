@@ -17,7 +17,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             get { return _handler.CallCount; }
         }
 
-        internal SteamClientFixture(StubHttpMessageHandler handler, SteamApiConfig config)
+        internal SteamClientFixture(StubHttpMessageHandler handler, SteamApiConfig? config)
         {
             _handler = handler;
             try

@@ -5,7 +5,7 @@ namespace SteamWebApiLibTests.Helpers
 {
     internal sealed class StrictJsonScope : IDisposable
     {
-        private readonly Func<JsonSerializerSettings> _previous;
+        private readonly Func<JsonSerializerSettings>? _previous;
 
         public StrictJsonScope()
         {

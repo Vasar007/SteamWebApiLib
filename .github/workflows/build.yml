@@ -5,6 +5,7 @@ on:
     branches: [master]
   push:
     branches: [master]
+  workflow_call:
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest]
+        os: [ubuntu-latest, windows-latest]
         configuration: [Debug, Release]
     env:
       CONFIGURATION: ${{ matrix.configuration }}
@@ -34,16 +35,20 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Restore and audit dependencies
-        run: dotnet restore SteamWebApiLib.sln -p:NuGetAuditMode=all
+        run: dotnet restore SteamWebApiLib.sln -p:NuGetAuditMode=all -warnaserror
       - name: Build
-        run: dotnet build SteamWebApiLib.sln -c $env:CONFIGURATION --no-restore
+        run: dotnet build SteamWebApiLib.sln -c $env:CONFIGURATION --no-restore -warnaserror
       - name: Test
-        env:
-          DOTNET_ROLL_FORWARD: Major
         run: dotnet test SteamWebApiLib.sln -c $env:CONFIGURATION --no-build
+      - name: Check whitespace
+        if: matrix.os == 'windows-latest' && matrix.configuration == 'Release'
+        run: dotnet format whitespace SteamWebApiLib.sln --no-restore --verify-no-changes
+      - name: Check style
+        if: matrix.os == 'windows-latest' && matrix.configuration == 'Release'
+        run: dotnet format style SteamWebApiLib.sln --no-restore --severity warn --verify-no-changes
       - name: Pack
         if: matrix.configuration == 'Release'
-        run: dotnet pack SteamWebApiLib/SteamWebApiLib.csproj -c Release --no-build -o artifacts
+        run: dotnet pack SteamWebApiLib/SteamWebApiLib.csproj -c Release --no-build -o artifacts -warnaserror
       - name: Save packages
         if: matrix.os == 'windows-latest' && matrix.configuration == 'Release'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

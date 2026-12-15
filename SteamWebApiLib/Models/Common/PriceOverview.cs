@@ -3,34 +3,58 @@ using Newtonsoft.Json;
 
 namespace SteamWebApiLib.Models.Common
 {
+    /// <summary>
+    /// Store prices in currency units. A final price of zero is a valid amount.
+    /// </summary>
     public class PriceOverview : IEquatable<PriceOverview>
     {
+        /// <summary>
+        /// The currency code for these prices.
+        /// </summary>
         [JsonProperty("currency")]
-        public string Currency { get; set; }
+        public string? Currency { get; set; }
 
+        /// <summary>
+        /// The price before discounts in currency units.
+        /// </summary>
         [JsonProperty("initial")]
         [JsonConverter(typeof(SteamPriceStringConverter))]
         public double Initial { get; set; }
 
+        /// <summary>
+        /// The required price after discounts in currency units.
+        /// </summary>
         [JsonProperty("final", Required = Required.Always, DefaultValueHandling = DefaultValueHandling.Include)]
         [JsonConverter(typeof(SteamPriceStringConverter))]
         public double Final { get; set; }
 
+        /// <summary>
+        /// The discount as a percentage of the original price.
+        /// </summary>
         [JsonProperty("discount_percent")]
         public int DiscountPercent { get; set; }
 
+        /// <summary>
+        /// The price for individual items in currency units.
+        /// </summary>
         [JsonProperty("individual", NullValueHandling = NullValueHandling.Ignore)]
         [JsonConverter(typeof(SteamPriceStringConverter))]
         public double Individual { get; set; }
 
 
+        /// <summary>
+        /// Creates a new instance of <see cref="PriceOverview"/>.
+        /// </summary>
         public PriceOverview()
         {
         }
 
         #region IEquatable<PriceOverview> Implementation
 
-        public bool Equals(PriceOverview other)
+        /// <summary>
+        /// Compares the currency and both the initial and final prices.
+        /// </summary>
+        public bool Equals(PriceOverview? other)
         {
             if (other is null) return false;
 
@@ -46,7 +70,8 @@ namespace SteamWebApiLib.Models.Common
 
         #region Object Overridden Methods
 
-        public override bool Equals(Object obj)
+        /// <inheritdoc/>
+        public override bool Equals(Object? obj)
         {
             if (obj is null) return false;
 
@@ -55,9 +80,11 @@ namespace SteamWebApiLib.Models.Common
             return Equals(personObj);
         }
 
+        /// <inheritdoc/>
         public override int GetHashCode() =>
-            Final.GetHashCode() ^ Initial.GetHashCode() ^ Currency.GetHashCode();
+            Final.GetHashCode() ^ Initial.GetHashCode() ^ (Currency?.GetHashCode() ?? 0);
 
+        /// <inheritdoc/>
         public override string ToString() => Final.ToString() + " " + Currency;
 
         #endregion

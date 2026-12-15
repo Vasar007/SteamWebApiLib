@@ -60,8 +60,10 @@ namespace SteamWebApiLibTests
                 var catalog = await fixture.Client.GetAppListAsync();
 
                 // Assert.
-                Assert.Equal(new[] { FirstAppId, GameId, DlcId, MovieId }, catalog.Apps.Select(app => app.AppId));
-                Assert.Equal(new[] { FirstAppName, Game, Dlc, Movie }, catalog.Apps.Select(app => app.Name));
+                Assert.NotNull(catalog.Apps);
+                Assert.All(catalog.Apps, app => Assert.NotNull(app));
+                Assert.Equal(new Int32?[] { FirstAppId, GameId, DlcId, MovieId }, catalog.Apps.Select(app => app?.AppId));
+                Assert.Equal(new[] { FirstAppName, Game, Dlc, Movie }, catalog.Apps.Select(app => app?.Name));
                 Assert.Equal(0, fixture.RemainingPages);
                 Assert.All(fixture.Responses, AssertDisposed);
                 var requests = fixture.Requests;
@@ -148,7 +150,8 @@ namespace SteamWebApiLibTests
                 var catalog = await fixture.Client.GetAppListAsync();
 
                 // Assert.
-                Assert.Equal(AccentedName, Assert.Single(catalog.Apps).Name);
+                Assert.NotNull(catalog.Apps);
+                Assert.Equal(AccentedName, Assert.Single(catalog.Apps)?.Name);
                 Assert.Equal(1, fixture.CatalogHandler.CallCount);
             }
         }
@@ -165,7 +168,8 @@ namespace SteamWebApiLibTests
                 var catalog = await fixture.Client.GetAppListAsync();
 
                 // Assert.
-                Assert.Equal(new[] { AccentedName, dateLikeName }, catalog.Apps.Select(app => app.Name));
+                Assert.NotNull(catalog.Apps);
+                Assert.Equal(new[] { AccentedName, dateLikeName }, catalog.Apps.Select(app => app?.Name));
                 Assert.Equal(1, fixture.CatalogHandler.CallCount);
             }
         }
@@ -265,6 +269,7 @@ namespace SteamWebApiLibTests
         {
             StubHttpMessageHandler.AssertUrl(url, request);
             Assert.False(request.Headers.Contains(KeyHeader));
+            Assert.NotNull(request.RequestUri);
             Assert.DoesNotContain(TestKey, request.RequestUri.AbsoluteUri);
         }
 

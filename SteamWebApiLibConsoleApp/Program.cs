@@ -16,7 +16,7 @@ namespace SteamWebApiLibConsoleApp
             try
             {
                 Console.WriteLine("Console application started.");
-                
+
                 await Examples();
 
                 return 0;
@@ -50,7 +50,7 @@ namespace SteamWebApiLibConsoleApp
                 if (!string.IsNullOrWhiteSpace(config.ApiKey))
                 {
                     SteamAppBriefInfoList catalog = await client.GetAppListAsync();
-                    Console.WriteLine($"Got {catalog.Apps.Length} items.");
+                    Console.WriteLine($"Got {catalog.Apps?.Length ?? 0} items.");
                 }
             }
         }
@@ -75,19 +75,19 @@ namespace SteamWebApiLibConsoleApp
 
             // Get a list of featured games.
             FeaturedApps featured1 = await steamApiClient.GetFeaturedAppsAsync();
-            Console.WriteLine($"Got {featured1.FeaturedWin.Length.ToString()} items for Windows.");
+            Console.WriteLine($"Got {featured1.FeaturedWin?.Length ?? 0} items for Windows.");
 
             // Get a list of featured games for region DE.
             FeaturedApps featured2 = await steamApiClient.GetFeaturedAppsAsync(CountryCode.Germany);
-            Console.WriteLine($"Got {featured2.FeaturedWin.Length.ToString()} items for Windows.");
+            Console.WriteLine($"Got {featured2.FeaturedWin?.Length ?? 0} items for Windows.");
 
             // Get a list of featured games grouped by category.
             FeaturedCategories featuredCategories1 = await steamApiClient.GetFeaturedCategoriesAsync();
-            Console.WriteLine($"Got {featuredCategories1.TopSellers.Items.Length.ToString()} top sellers items.");
+            Console.WriteLine($"Got {featuredCategories1.TopSellers?.Items?.Length ?? 0} top sellers.");
 
             // Get a list of featured games grouped by category for region US.
             FeaturedCategories featuredCategories2 = await steamApiClient.GetFeaturedCategoriesAsync(CountryCode.USA);
-            Console.WriteLine($"Got {featuredCategories2.TopSellers.Items.Length.ToString()} top sellers items.");
+            Console.WriteLine($"Got {featuredCategories2.TopSellers?.Items?.Length ?? 0} top sellers.");
         }
     }
 }
