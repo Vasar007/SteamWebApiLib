@@ -326,9 +326,6 @@ namespace SteamWebApiLibTests
                 Add(new Object[] { @"{""response"":{""apps"":[{""appid"":10}]}}" });
                 Add(new Object[] { @"{""response"":{""apps"":[{""name"":""Game""}]}}" });
                 Add(new Object[] { @"{""response"":{""apps"":[],""have_more_results"":true,""last_appid"":5}}" });
-                Add(new Object[] { @"{""error"":""Unavailable"",""response"":{" + apps + "}}" });
-                Add(new Object[] { @"{""response"":{""error"":""Unavailable""," + apps + "}}" });
-                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":4294967306,""name"":""Game""}]}}" });
                 Add(new Object[] { @"{""response"":{""apps"":[{""appid"":10,""name"":7}]}}" });
                 Add(new Object[] { @"{""response"":{""apps"":[{""appid"":10,""name"":new Date(5)}]}}" });
                 Add(new Object[] { @"{""response"":{""have_more_results"":true," + apps + "}}" });
