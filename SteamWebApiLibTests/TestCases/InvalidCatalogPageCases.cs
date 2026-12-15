@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SteamWebApiLibTests.Helpers.Stubs.Http;
 
 namespace SteamWebApiLibTests.TestCases
 {
@@ -8,7 +9,7 @@ namespace SteamWebApiLibTests.TestCases
         private const String Apps = @"""apps"":[{""appid"":10,""name"":""Game""}]";
         private const String MoreApps = @"""have_more_results"":true," + Apps;
         private const String Error = @"""error"":""Unavailable""";
-        private const Int32 PreviousId = StoreCatalogTests.FirstAppId;
+        private const Int32 PreviousId = CatalogPages.FirstAppId;
 
         private static readonly Dictionary<String, String> Pages = new Dictionary<String, String>
         {
@@ -18,7 +19,7 @@ namespace SteamWebApiLibTests.TestCases
             { "Missing apps", Response(String.Empty) },
             { "Duplicate apps", Response(@"""apps"":[]," + Apps) },
             { "Extra JSON object", Response(Apps) + " {}" },
-            { "Truncated JSON with key", @"{""response"":{""" + StoreCatalogTests.TestKey + @""":" },
+            { "Truncated JSON with key", @"{""response"":{""" + CatalogFixture.TestKey + @""":" },
 
             { "Null app", Response(@"""apps"":[null]") },
             { "Missing app ID", App(@"""name"":""Game""") },
