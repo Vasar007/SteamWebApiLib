@@ -177,11 +177,11 @@ namespace SteamWebApiLibTests
             var data = new
             {
                 steam_appid = appId,
-                price_overview = new { initial = InitialCents, final = FinalCents, individual = 9 }
+                price_overview = new { initial = InitialCents, final = FinalCents, individual = 9 },
             };
             var response = new JObject
             {
-                [appId.ToString(CultureInfo.InvariantCulture)] = JObject.FromObject(new { success = true, data })
+                [appId.ToString(CultureInfo.InvariantCulture)] = JObject.FromObject(new { success = true, data }),
             };
 
             return response.ToString(Formatting.None);
@@ -191,7 +191,7 @@ namespace SteamWebApiLibTests
         {
             return JsonConvert.SerializeObject(new
             {
-                price_overview = new { initial = InitialCents, final = finalCents }
+                price_overview = new { initial = InitialCents, final = finalCents },
             });
         }
 
