@@ -1,6 +1,5 @@
 using System;
 using System.Threading.Tasks;
-using SteamWebApiLib;
 using SteamWebApiLib.Exceptions;
 using SteamWebApiLib.Models.Requests;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
@@ -13,6 +12,8 @@ namespace SteamWebApiLibTests
     {
         private const Int32 RequestedId = 42;
         private const String RequestedName = "Requested";
+        private const String MissingStatus = "{}";
+        private const String MissingData = @"{""status"":1}";
         private const String Store = "https://store.steampowered.com";
         private static readonly String AppUrl = $"{Store}/api/appdetails?appids={RequestedId}";
         private static readonly String PackageUrl = $"{Store}/api/packagedetails?packageids={RequestedId}";
@@ -36,14 +37,13 @@ namespace SteamWebApiLibTests
                 ""$id"":{""success"":true,""data"":{""steam_appid"":$id,""name"":""$name""}},
                 ""meta"":2
             }";
-            var handler = CreateHandler(AppUrl, body);
-            using (var client = new SteamApiClient(null, handler))
+            using (var fixture = ResponseFixture.ForJson(AppUrl, body, RequestedId, RequestedName))
             {
                 // Act.
-                var app = await client.GetSteamAppAsync(RequestedId);
+                var app = await fixture.Client.GetSteamAppAsync(RequestedId);
 
                 // Assert.
-                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(1, fixture.CallCount);
                 Assert.Equal(RequestedId, app.SteamAppId);
                 Assert.Equal(RequestedName, app.Name);
             }
@@ -55,8 +55,14 @@ namespace SteamWebApiLibTests
             // Arrange.
             const String body = @"{""$id"":{""success"":true,""data"":{""steam_appid"":7,""name"":""Other""}}}";
 
-            // Act & Assert.
-            await AssertBadReplyAsync(AppUrl, body, client => client.GetSteamAppAsync(RequestedId));
+            using (var fixture = ResponseFixture.ForJson(AppUrl, body, RequestedId))
+            {
+                // Act & Assert.
+                await Assert.ThrowsAsync<SteamApiBadRequestException>(
+                    () => fixture.Client.GetSteamAppAsync(RequestedId)
+                );
+                Assert.Equal(1, fixture.CallCount);
+            }
         }
 
         [Theory]
@@ -66,8 +72,14 @@ namespace SteamWebApiLibTests
             // Arrange.
             var body = InvalidDetailsCases.GetBody(problem);
 
-            // Act & Assert.
-            await AssertBadReplyAsync(AppUrl, body, client => client.GetSteamAppAsync(RequestedId));
+            using (var fixture = ResponseFixture.ForJson(AppUrl, body, RequestedId))
+            {
+                // Act & Assert.
+                await Assert.ThrowsAsync<SteamApiBadRequestException>(
+                    () => fixture.Client.GetSteamAppAsync(RequestedId)
+                );
+                Assert.Equal(1, fixture.CallCount);
+            }
         }
 
         #endregion
@@ -82,14 +94,13 @@ namespace SteamWebApiLibTests
                 ""7"":{""success"":true,""data"":{""name"":""Other""}},
                 ""$id"":{""success"":true,""data"":{""name"":""$name""}}
             }";
-            var handler = CreateHandler(PackageUrl, body);
-            using (var client = new SteamApiClient(null, handler))
+            using (var fixture = ResponseFixture.ForJson(PackageUrl, body, RequestedId, RequestedName))
             {
                 // Act.
-                var package = await client.GetPackageInfoAsync(RequestedId);
+                var package = await fixture.Client.GetPackageInfoAsync(RequestedId);
 
                 // Assert.
-                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(1, fixture.CallCount);
                 Assert.Equal(RequestedId, package.SteamPackageId);
                 Assert.Equal(RequestedName, package.Name);
             }
@@ -102,8 +113,14 @@ namespace SteamWebApiLibTests
             // Arrange.
             var body = InvalidDetailsCases.GetBody(problem);
 
-            // Act & Assert.
-            await AssertBadReplyAsync(PackageUrl, body, client => client.GetPackageInfoAsync(RequestedId));
+            using (var fixture = ResponseFixture.ForJson(PackageUrl, body, RequestedId))
+            {
+                // Act & Assert.
+                await Assert.ThrowsAsync<SteamApiBadRequestException>(
+                    () => fixture.Client.GetPackageInfoAsync(RequestedId)
+                );
+                Assert.Equal(1, fixture.CallCount);
+            }
         }
 
         #endregion
@@ -114,23 +131,17 @@ namespace SteamWebApiLibTests
         public async Task GetAppNewsAsync_RequestChangesInFlight_ValidatesOriginalAppId()
         {
             // Arrange.
+            const Int32 changedAppId = 7;
             var request = new GetNewsRequest(RequestedId);
-            var body = SteamResponses.WithId(SteamResponses.News, RequestedId);
-            var handler = new StubHttpMessageHandler(message =>
-            {
-                StubHttpMessageHandler.AssertUrl(NewsUrl, message);
-                request.AppId = 7;
-                return StubHttpMessageHandler.Json(body);
-            });
-
-            using (var client = new SteamApiClient(null, handler))
+            using (var fixture = ResponseFixture.ForNewsWithAppIdChange(NewsUrl, request, changedAppId))
             {
                 // Act.
-                var news = await client.GetAppNewsAsync(request);
+                var news = await fixture.Client.GetAppNewsAsync(request);
 
                 // Assert.
+                Assert.Equal(changedAppId, request.AppId);
                 Assert.Equal(RequestedId, news.AppId);
-                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(1, fixture.CallCount);
             }
         }
 
@@ -140,15 +151,14 @@ namespace SteamWebApiLibTests
             // Arrange.
             const String body = @"{""meta"":{},""appnews"":{""appid"":$id,""newsitems"":[]}}";
             var request = new GetNewsRequest(RequestedId);
-            var handler = CreateHandler(NewsUrl, body);
-            using (var client = new SteamApiClient(null, handler))
+            using (var fixture = ResponseFixture.ForJson(NewsUrl, body, RequestedId))
             {
                 // Act.
-                var news = await client.GetAppNewsAsync(request);
+                var news = await fixture.Client.GetAppNewsAsync(request);
 
                 // Assert.
                 Assert.Equal(RequestedId, news.AppId);
-                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(1, fixture.CallCount);
                 Assert.Empty(news.NewsItems);
             }
         }
@@ -161,8 +171,14 @@ namespace SteamWebApiLibTests
             var body = InvalidNewsCases.GetBody(problem);
             var request = new GetNewsRequest(RequestedId);
 
-            // Act & Assert.
-            await AssertBadReplyAsync(NewsUrl, body, client => client.GetAppNewsAsync(request));
+            using (var fixture = ResponseFixture.ForJson(NewsUrl, body, RequestedId))
+            {
+                // Act & Assert.
+                await Assert.ThrowsAsync<SteamApiBadRequestException>(
+                    () => fixture.Client.GetAppNewsAsync(request)
+                );
+                Assert.Equal(1, fixture.CallCount);
+            }
         }
 
         #endregion
@@ -177,8 +193,14 @@ namespace SteamWebApiLibTests
             var body = InvalidReviewsCases.GetBody(problem);
             var request = new GetReviewsRequest(RequestedId);
 
-            // Act & Assert.
-            await AssertBadReplyAsync(ReviewsUrl, body, client => client.GetReviewsAsync(request));
+            using (var fixture = ResponseFixture.ForJson(ReviewsUrl, body))
+            {
+                // Act & Assert.
+                await Assert.ThrowsAsync<SteamApiBadRequestException>(
+                    () => fixture.Client.GetReviewsAsync(request)
+                );
+                Assert.Equal(1, fixture.CallCount);
+            }
         }
 
         #endregion
@@ -188,46 +210,37 @@ namespace SteamWebApiLibTests
         [Fact]
         public async Task GetFeaturedAppsAsync_MissingStatusOrData_ThrowsBadRequest()
         {
-            // Arrange, Act & Assert.
-            await AssertInvalidFeaturedRepliesAsync(Store + "/api/featured", client => client.GetFeaturedAppsAsync());
+            // Arrange.
+            const String url = Store + "/api/featured";
+            foreach (var body in new[] { MissingStatus, MissingData })
+            {
+                using (var fixture = ResponseFixture.ForJson(url, body))
+                {
+                    // Act & Assert.
+                    await Assert.ThrowsAsync<SteamApiBadRequestException>(
+                        () => fixture.Client.GetFeaturedAppsAsync()
+                    );
+                    Assert.Equal(1, fixture.CallCount);
+                }
+            }
         }
 
         [Fact]
         public async Task GetFeaturedCategoriesAsync_MissingStatusOrData_ThrowsBadRequest()
         {
-            // Arrange, Act & Assert.
-            await AssertInvalidFeaturedRepliesAsync(
-                Store + "/api/featuredcategories",
-                client => client.GetFeaturedCategoriesAsync()
-            );
-        }
-
-        #endregion
-
-        #region Helper Methods
-
-        private static StubHttpMessageHandler CreateHandler(String url, String template)
-        {
-            var body = SteamResponses.WithId(template, RequestedId).Replace("$name", RequestedName);
-            return new StubHttpMessageHandler(url, body);
-        }
-
-        private static async Task AssertBadReplyAsync(String url, String body, Func<SteamApiClient, Task> send)
-        {
-            var handler = CreateHandler(url, body);
-            using (var client = new SteamApiClient(null, handler))
+            // Arrange.
+            const String url = Store + "/api/featuredcategories";
+            foreach (var body in new[] { MissingStatus, MissingData })
             {
-                await Assert.ThrowsAsync<SteamApiBadRequestException>(() => send(client));
-                Assert.Equal(1, handler.CallCount);
+                using (var fixture = ResponseFixture.ForJson(url, body))
+                {
+                    // Act & Assert.
+                    await Assert.ThrowsAsync<SteamApiBadRequestException>(
+                        () => fixture.Client.GetFeaturedCategoriesAsync()
+                    );
+                    Assert.Equal(1, fixture.CallCount);
+                }
             }
-        }
-
-        private static async Task AssertInvalidFeaturedRepliesAsync(String url, Func<SteamApiClient, Task> send)
-        {
-            const String missingStatus = "{}";
-            const String missingData = @"{""status"":1}";
-            await AssertBadReplyAsync(url, missingStatus, send);
-            await AssertBadReplyAsync(url, missingData, send);
         }
 
         #endregion
