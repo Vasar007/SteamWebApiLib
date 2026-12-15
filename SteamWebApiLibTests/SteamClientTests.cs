@@ -23,6 +23,13 @@ namespace SteamWebApiLibTests
         {
         }
 
+        [Fact]
+        public void PublicClientCanStartAndStopWithoutARequest()
+        {
+            new SteamApiClient().Dispose();
+            new SteamApiClient(new SteamApiConfig()).Dispose();
+        }
+
         #region GetAppListAsync Tests
 
         [Fact]
