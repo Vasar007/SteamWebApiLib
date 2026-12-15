@@ -15,9 +15,6 @@ namespace SteamWebApiLibTests
 {
     public sealed class SteamApiClientTests
     {
-        private const String ApiUrl = "https://api.invalid";
-        private const String StoreUrl = "https://store.invalid";
-
         public SteamApiClientTests()
         {
         }
@@ -40,26 +37,26 @@ namespace SteamWebApiLibTests
         public async Task GetAppListAsync_SinglePage_MapsEachAppIdToItsName()
         {
             // Arrange.
-            var handler = CreateHandler(StoreCatalogTests.CatalogUrl, SteamResponses.AppList);
-            var config = new SteamApiConfig { ApiKey = StoreCatalogTests.TestKey };
-
-            // Act.
-            SteamAppBriefInfoList appList;
-            using (var client = new SteamApiClient(config, handler))
+            using (var fixture = SteamClientFixture.ForCatalog(
+                StoreCatalogTests.CatalogUrl,
+                SteamResponses.AppList,
+                StoreCatalogTests.TestKey
+            ))
             {
-                appList = await client.GetAppListAsync();
+                // Act.
+                var appList = await fixture.Client.GetAppListAsync();
+
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+                Assert.NotNull(appList);
+                Assert.NotNull(appList.Apps);
+
+                Assert.Collection(
+                    appList.Apps,
+                    app => AssertCatalogApp(app, SteamResponses.FirstAppId, SteamResponses.FirstAppName),
+                    app => AssertCatalogApp(app, SteamResponses.SecondAppId, SteamResponses.SecondAppName)
+                );
             }
-
-            // Assert.
-            Assert.Equal(1, handler.CallCount);
-            Assert.NotNull(appList);
-            Assert.NotNull(appList.Apps);
-
-            Assert.Collection(
-                appList.Apps,
-                app => AssertCatalogApp(app, SteamResponses.FirstAppId, SteamResponses.FirstAppName),
-                app => AssertCatalogApp(app, SteamResponses.SecondAppId, SteamResponses.SecondAppName)
-            );
         }
 
         #endregion
@@ -71,37 +68,39 @@ namespace SteamWebApiLibTests
         public async Task GetAppNewsAsync_DefaultRequest_ReturnsNewsForTheRequestedApp(Int32 appId)
         {
             // Arrange.
-            var url = $"{ApiUrl}/ISteamNews/GetNewsForApp/v0002/?format=json&appid={appId}";
-            var handler = CreateHandler(url, SteamResponses.News, appId);
+            var url = $"{SteamClientFixture.ApiUrl}/ISteamNews/GetNewsForApp/v0002/?format=json&appid={appId}";
             var request = new GetNewsRequest(appId);
+            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.News, appId))
+            {
+                // Act.
+                var appNews = await fixture.Client.GetAppNewsAsync(request);
 
-            // Act.
-            var appNews = await CallOnceAsync(handler, client => client.GetAppNewsAsync(request));
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+                Assert.NotNull(appNews);
+                Assert.Equal(appId, appNews.AppId);
+                Assert.NotNull(appNews.NewsItems);
 
-            // Assert.
-            Assert.NotNull(appNews);
-            Assert.Equal(appId, appNews.AppId);
-            Assert.NotNull(appNews.NewsItems);
-
-            Assert.NotEmpty(appNews.NewsItems);
-            Assert.All(
-                appNews.NewsItems,
-                newsItem =>
-                {
-                    Assert.NotNull(newsItem);
-                    Assert.Equal(SteamResponses.NewsId, newsItem.Gid);
-                    Assert.True(newsItem.AppId > 0);
-                    Assert.Equal(appId, newsItem.AppId);
-                    AssertUtc(new DateTimeOffset(2020, 9, 13, 12, 26, 40, TimeSpan.Zero), newsItem.Date);
-                    Assert.NotNull(newsItem.Author);
-                    Assert.NotNull(newsItem.Contents);
-                    Assert.NotNull(newsItem.FeedLabel);
-                    Assert.NotNull(newsItem.FeedName);
-                    Assert.NotNull(newsItem.Title);
-                    Assert.Equal(SteamResponses.NewsTitle, newsItem.Title);
-                    Assert.NotNull(newsItem.Url);
-                }
-            );
+                Assert.NotEmpty(appNews.NewsItems);
+                Assert.All(
+                    appNews.NewsItems,
+                    newsItem =>
+                    {
+                        Assert.NotNull(newsItem);
+                        Assert.Equal(SteamResponses.NewsId, newsItem.Gid);
+                        Assert.True(newsItem.AppId > 0);
+                        Assert.Equal(appId, newsItem.AppId);
+                        AssertUtc(new DateTimeOffset(2020, 9, 13, 12, 26, 40, TimeSpan.Zero), newsItem.Date);
+                        Assert.NotNull(newsItem.Author);
+                        Assert.NotNull(newsItem.Contents);
+                        Assert.NotNull(newsItem.FeedLabel);
+                        Assert.NotNull(newsItem.FeedName);
+                        Assert.NotNull(newsItem.Title);
+                        Assert.Equal(SteamResponses.NewsTitle, newsItem.Title);
+                        Assert.NotNull(newsItem.Url);
+                    }
+                );
+            }
         }
 
         #endregion
@@ -117,22 +116,21 @@ namespace SteamWebApiLibTests
         )
         {
             // Arrange.
-            var url = $"{StoreUrl}/api/featured?{expectedQuery}";
-            var handler = CreateHandler(url, SteamResponses.FeaturedApps);
+            var url = $"{SteamClientFixture.StoreUrl}/api/featured?{expectedQuery}";
+            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.FeaturedApps))
+            {
+                // Act.
+                var featuredApps = await fixture.Client.GetFeaturedAppsAsync(countryCode, language);
 
-            // Act.
-            var featuredApps = await CallOnceAsync(
-                handler,
-                client => client.GetFeaturedAppsAsync(countryCode, language)
-            );
-
-            // Assert.
-            Assert.NotNull(featuredApps);
-            Assert.NotNull(featuredApps.LargeCapsules);
-            Assert.NotNull(featuredApps.Layout);
-            AssertPlatformApps(featuredApps.FeaturedLinux, SteamResponses.FirstLinuxAppId);
-            AssertPlatformApps(featuredApps.FeaturedMac, SteamResponses.FirstMacAppId);
-            AssertPlatformApps(featuredApps.FeaturedWin, SteamResponses.FirstWindowsAppId);
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+                Assert.NotNull(featuredApps);
+                Assert.NotNull(featuredApps.LargeCapsules);
+                Assert.NotNull(featuredApps.Layout);
+                AssertPlatformApps(featuredApps.FeaturedLinux, SteamResponses.FirstLinuxAppId);
+                AssertPlatformApps(featuredApps.FeaturedMac, SteamResponses.FirstMacAppId);
+                AssertPlatformApps(featuredApps.FeaturedWin, SteamResponses.FirstWindowsAppId);
+            }
         }
 
         #endregion
@@ -143,27 +141,29 @@ namespace SteamWebApiLibTests
         public async Task GetFeaturedCategoriesAsync_DefaultLocale_MapsItemsAndCategoryNames()
         {
             // Arrange.
-            const String url = StoreUrl + "/api/featuredcategories";
-            var handler = CreateHandler(url, SteamResponses.FeaturedCategories);
+            const String url = SteamClientFixture.StoreUrl + "/api/featuredcategories";
+            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.FeaturedCategories))
+            {
+                // Act.
+                var featuredCategories = await fixture.Client.GetFeaturedCategoriesAsync();
 
-            // Act.
-            var featuredCategories = await CallOnceAsync(handler, client => client.GetFeaturedCategoriesAsync());
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+                Assert.NotNull(featuredCategories);
+                Assert.NotNull(featuredCategories.ComingSoon);
+                Assert.NotNull(featuredCategories.Genres);
+                Assert.NotNull(featuredCategories.NewReleases);
+                Assert.NotNull(featuredCategories.Specials);
+                Assert.NotNull(featuredCategories.TopSellers);
+                Assert.NotNull(featuredCategories.TrailerSlideshow);
 
-            // Assert.
-            Assert.NotNull(featuredCategories);
-            Assert.NotNull(featuredCategories.ComingSoon);
-            Assert.NotNull(featuredCategories.Genres);
-            Assert.NotNull(featuredCategories.NewReleases);
-            Assert.NotNull(featuredCategories.Specials);
-            Assert.NotNull(featuredCategories.TopSellers);
-            Assert.NotNull(featuredCategories.TrailerSlideshow);
-
-            AssertFeaturedApps(featuredCategories.ComingSoon.Items, SteamResponses.ComingSoonAppId);
-            AssertFeaturedApps(featuredCategories.NewReleases.Items, SteamResponses.NewReleaseAppId);
-            AssertFeaturedApps(featuredCategories.Specials.Items, SteamResponses.SpecialAppId);
-            AssertFeaturedApps(featuredCategories.TopSellers.Items, SteamResponses.TopSellerAppId);
-            Assert.Equal(SteamResponses.GenresName, featuredCategories.Genres.Name);
-            Assert.Equal(SteamResponses.TrailersName, featuredCategories.TrailerSlideshow.Name);
+                AssertFeaturedApps(featuredCategories.ComingSoon.Items, SteamResponses.ComingSoonAppId);
+                AssertFeaturedApps(featuredCategories.NewReleases.Items, SteamResponses.NewReleaseAppId);
+                AssertFeaturedApps(featuredCategories.Specials.Items, SteamResponses.SpecialAppId);
+                AssertFeaturedApps(featuredCategories.TopSellers.Items, SteamResponses.TopSellerAppId);
+                Assert.Equal(SteamResponses.GenresName, featuredCategories.Genres.Name);
+                Assert.Equal(SteamResponses.TrailersName, featuredCategories.TrailerSlideshow.Name);
+            }
         }
 
         #endregion
@@ -180,35 +180,34 @@ namespace SteamWebApiLibTests
         )
         {
             // Arrange.
-            var url = $"{StoreUrl}/api/packagedetails?packageids={packageId}&{expectedQuery}";
-            var handler = CreateHandler(url, SteamResponses.Package, packageId);
+            var url = $"{SteamClientFixture.StoreUrl}/api/packagedetails?packageids={packageId}&{expectedQuery}";
+            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.Package, packageId))
+            {
+                // Act.
+                var packageInfo = await fixture.Client.GetPackageInfoAsync(packageId, countryCode, language);
 
-            // Act.
-            var packageInfo = await CallOnceAsync(
-                handler,
-                client => client.GetPackageInfoAsync(packageId, countryCode, language)
-            );
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+                Assert.NotNull(packageInfo);
+                Assert.NotNull(packageInfo.Apps);
+                Assert.NotNull(packageInfo.Controller);
+                Assert.True(packageInfo.Controller.FullGamepad);
+                Assert.NotNull(packageInfo.Name);
+                Assert.NotNull(packageInfo.PageImage);
+                Assert.NotNull(packageInfo.Platforms);
+                Assert.NotNull(packageInfo.Price);
+                Assert.NotNull(packageInfo.PurchaseText);
+                Assert.NotNull(packageInfo.ReleaseDate);
+                Assert.NotNull(packageInfo.SmallLogo);
+                Assert.Equal(packageId, packageInfo.SteamPackageId);
 
-            // Assert.
-            Assert.NotNull(packageInfo);
-            Assert.NotNull(packageInfo.Apps);
-            Assert.NotNull(packageInfo.Controller);
-            Assert.True(packageInfo.Controller.FullGamepad);
-            Assert.NotNull(packageInfo.Name);
-            Assert.NotNull(packageInfo.PageImage);
-            Assert.NotNull(packageInfo.Platforms);
-            Assert.NotNull(packageInfo.Price);
-            Assert.NotNull(packageInfo.PurchaseText);
-            Assert.NotNull(packageInfo.ReleaseDate);
-            Assert.NotNull(packageInfo.SmallLogo);
-            Assert.Equal(packageId, packageInfo.SteamPackageId);
-
-            var app = Assert.Single(packageInfo.Apps);
-            Assert.NotNull(app);
-            Assert.True(app.Id > 0);
-            Assert.Equal(SteamResponses.PackageAppId, app.Id);
-            Assert.NotNull(app.Name);
-            Assert.Equal(SteamResponses.PackageAppName, app.Name);
+                var app = Assert.Single(packageInfo.Apps);
+                Assert.NotNull(app);
+                Assert.True(app.Id > 0);
+                Assert.Equal(SteamResponses.PackageAppId, app.Id);
+                Assert.NotNull(app.Name);
+                Assert.Equal(SteamResponses.PackageAppName, app.Name);
+            }
         }
 
         #endregion
@@ -221,20 +220,22 @@ namespace SteamWebApiLibTests
         {
             // Arrange.
             const String query = "json=1&filter=all&language=all&review_type=all&purchase_type=all";
-            var url = $"{StoreUrl}/appreviews/{appId}?{query}";
+            var url = $"{SteamClientFixture.StoreUrl}/appreviews/{appId}?{query}";
             var request = new GetReviewsRequest(appId);
-            var handler = CreateHandler(url, SteamResponses.Reviews);
+            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.Reviews))
+            {
+                // Act.
+                var reviewsResponse = await fixture.Client.GetReviewsAsync(request);
 
-            // Act.
-            var reviewsResponse = await CallOnceAsync(handler, client => client.GetReviewsAsync(request));
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+                Assert.NotNull(reviewsResponse);
+                Assert.NotNull(reviewsResponse.QuerySummary);
+                Assert.NotNull(reviewsResponse.Reviews);
 
-            // Assert.
-            Assert.NotNull(reviewsResponse);
-            Assert.NotNull(reviewsResponse.QuerySummary);
-            Assert.NotNull(reviewsResponse.Reviews);
-
-            Assert.NotEmpty(reviewsResponse.Reviews);
-            Assert.All(reviewsResponse.Reviews, AssertReview);
+                Assert.NotEmpty(reviewsResponse.Reviews);
+                Assert.All(reviewsResponse.Reviews, AssertReview);
+            }
         }
 
         #endregion
@@ -251,57 +252,31 @@ namespace SteamWebApiLibTests
         )
         {
             // Arrange.
-            var url = $"{StoreUrl}/api/appdetails?appids={appId}&{expectedQuery}";
-            var handler = CreateHandler(url, SteamResponses.AppDetails, appId);
+            var url = $"{SteamClientFixture.StoreUrl}/api/appdetails?appids={appId}&{expectedQuery}";
+            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.AppDetails, appId))
+            {
+                // Act.
+                var steamApp = await fixture.Client.GetSteamAppAsync(appId, countryCode, language);
 
-            // Act.
-            var steamApp = await CallOnceAsync(
-                handler,
-                client => client.GetSteamAppAsync(appId, countryCode, language)
-            );
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+                Assert.NotNull(steamApp);
+                Assert.NotNull(steamApp.Name);
+                Assert.True(steamApp.RequiredAge >= 0);
+                Assert.Equal(SteamResponses.RequiredAge, steamApp.RequiredAge);
+                Assert.Equal(appId, steamApp.SteamAppId);
+                Assert.NotNull(steamApp.Type);
+                Assert.Equal(SteamResponses.AppType, steamApp.Type);
 
-            // Assert.
-            Assert.NotNull(steamApp);
-            Assert.NotNull(steamApp.Name);
-            Assert.True(steamApp.RequiredAge >= 0);
-            Assert.Equal(SteamResponses.RequiredAge, steamApp.RequiredAge);
-            Assert.Equal(appId, steamApp.SteamAppId);
-            Assert.NotNull(steamApp.Type);
-            Assert.Equal(SteamResponses.AppType, steamApp.Type);
-
-            AssertSystemRequirements(steamApp);
-            AssertStorePage(steamApp);
-            AssertGameMetadata(steamApp);
+                AssertSystemRequirements(steamApp);
+                AssertStorePage(steamApp);
+                AssertGameMetadata(steamApp);
+            }
         }
 
         #endregion
 
         #region Helper Methods
-
-        private static StubHttpMessageHandler CreateHandler(String url, String response, Int32? id = null)
-        {
-            var json = id.HasValue ? SteamResponses.WithId(response, id.Value) : response;
-            return new StubHttpMessageHandler(url, json);
-        }
-
-        private static async Task<T> CallOnceAsync<T>(
-            StubHttpMessageHandler handler,
-            Func<SteamApiClient, Task<T>> call
-        )
-        {
-            var config = new SteamApiConfig
-            {
-                SteamPoweredBaseUrl = ApiUrl,
-                SteamStoreBaseUrl = StoreUrl,
-                RetryAttempts = 0,
-            };
-            using (var client = new SteamApiClient(config, handler))
-            {
-                var result = await call(client);
-                Assert.Equal(1, handler.CallCount);
-                return result;
-            }
-        }
 
         private static void AssertCatalogApp(SteamAppBriefInfo app, Int32 expectedId, String expectedName)
         {
