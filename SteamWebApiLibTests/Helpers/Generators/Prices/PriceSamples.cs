@@ -3,7 +3,7 @@ using System.Globalization;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace SteamWebApiLibTests.Helpers
+namespace SteamWebApiLibTests.Helpers.Generators.Prices
 {
     internal static class PriceSamples
     {

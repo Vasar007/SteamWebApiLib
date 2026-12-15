@@ -6,6 +6,7 @@ using SteamWebApiLib.Models.AppDetails;
 using SteamWebApiLib.Models.Common;
 using SteamWebApiLib.Models.Featured;
 using SteamWebApiLibTests.Helpers;
+using SteamWebApiLibTests.Helpers.Generators.Prices;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
 using SteamWebApiLibTests.TestCases;
 using Xunit;
@@ -31,8 +32,8 @@ namespace SteamWebApiLibTests
             const Int32 appId = 42;
             var url = $"{SteamClientFixture.StoreUrl}/api/appdetails?appids={appId}";
             var body = PriceSamples.AppResponse(appId, InitialCents, FinalCents, individualCents: 9);
-            using (var fixture = SteamClientFixture.ForResponse(url, body))
             using (new CultureScope(culture))
+            using (var fixture = SteamClientFixture.ForResponse(url, body))
             {
                 // Act.
                 var app = await fixture.Client.GetSteamAppAsync(appId);
