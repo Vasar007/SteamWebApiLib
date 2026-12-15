@@ -11,13 +11,13 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
 {
     internal sealed class StubHttpMessageHandler : HttpMessageHandler
     {
-        private readonly Func<HttpRequestMessage, HttpResponseMessage> _respond;
+        private readonly Func<HttpRequestMessage, CancellationToken, HttpResponseMessage> _respond;
 
         public Int32 CallCount { get; private set; }
 
         public StubHttpMessageHandler(String expectedUrl, String json)
         {
-            _respond = request =>
+            _respond = (request, token) =>
             {
                 AssertUrl(expectedUrl, request);
                 return Json(json);
@@ -25,6 +25,11 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
         }
 
         public StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> respond)
+            : this((request, token) => respond(request))
+        {
+        }
+
+        public StubHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, HttpResponseMessage> respond)
         {
             _respond = respond;
         }
@@ -38,7 +43,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             CallCount++;
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Empty(request.RequestUri.Fragment);
-            return Task.FromResult(_respond(request));
+            return Task.FromResult(_respond(request, cancellationToken));
         }
 
         public static void AssertUrl(String expectedUrl, HttpRequestMessage request)

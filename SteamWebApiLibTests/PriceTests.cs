@@ -70,7 +70,7 @@ namespace SteamWebApiLibTests
 
         [Theory]
         [MemberData(nameof(PriceCases.InvalidPrices), MemberType = typeof(PriceCases))]
-        public void InvalidFinalPriceCannotBecomeAFreeGame(String price)
+        public void InvalidPriceBlockCannotBecomeAFreeGame(String price)
         {
             var json = @"{""price_overview"":" + price + "}";
 

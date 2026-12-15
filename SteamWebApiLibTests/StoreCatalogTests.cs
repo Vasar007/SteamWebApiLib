@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -155,7 +156,8 @@ namespace SteamWebApiLibTests
         [Fact]
         public async Task GetAppListAsync_UsesTheDeclaredEncodingForNames()
         {
-            const String body = @"{""response"":{""apps"":[{""appid"":42,""name"":""Café""}]}}";
+            const String name = "Café";
+            const String body = @"{""response"":{""apps"":[{""appid"":42,""name"":""" + name + @"""}]}}";
             var handler = new StubHttpMessageHandler(request => new HttpResponseMessage
             {
                 Content = new StringContent(body, Encoding.Unicode, "application/json"),
@@ -164,7 +166,32 @@ namespace SteamWebApiLibTests
             {
                 var catalog = await client.GetAppListAsync();
 
-                Assert.Equal("Café", Assert.Single(catalog.Apps).Name);
+                Assert.Equal(name, Assert.Single(catalog.Apps).Name);
+                Assert.Equal(1, handler.CallCount);
+            }
+        }
+
+        [Theory]
+        [ClassData(typeof(Utf8Headers))]
+        public async Task GetAppListAsync_PreservesUtf8AndDateLikeNames(String contentType)
+        {
+            const String first = "Café";
+            const String second = "2020-01-01T00:00:00Z";
+            const String body = @"{""response"":{""apps"":[
+                {""appid"":1,""name"":""" + first + @"""},
+                {""appid"":2,""name"":""" + second + @"""}
+            ]}}";
+            var handler = new StubHttpMessageHandler(request =>
+            {
+                var content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+                content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+                return new HttpResponseMessage { Content = content };
+            });
+            using (var client = CreateClient(handler))
+            {
+                var catalog = await client.GetAppListAsync();
+
+                Assert.Equal(new[] { first, second }, catalog.Apps.Select(app => app.Name));
                 Assert.Equal(1, handler.CallCount);
             }
         }
@@ -287,6 +314,15 @@ namespace SteamWebApiLibTests
         }
 
         #endregion
+
+        public sealed class Utf8Headers : List<Object[]>
+        {
+            public Utf8Headers()
+            {
+                Add(new Object[] { "application/json" });
+                Add(new Object[] { "application/json; charset=\"utf-8\"" });
+            }
+        }
 
         public sealed class InvalidConfigurations : List<Object[]>
         {

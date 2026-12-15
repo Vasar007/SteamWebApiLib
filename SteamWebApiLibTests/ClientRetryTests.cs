@@ -100,6 +100,26 @@ namespace SteamWebApiLibTests
         }
 
         [Fact]
+        public async Task GetFeaturedAppsAsync_CancellationReachesTheActiveRequest()
+        {
+            using (var source = new CancellationTokenSource())
+            {
+                var handler = new StubHttpMessageHandler((request, token) =>
+                {
+                    source.Cancel();
+                    Assert.True(token.IsCancellationRequested);
+                    token.ThrowIfCancellationRequested();
+                    return StubHttpMessageHandler.Json(SteamResponses.FeaturedApps);
+                });
+                using (var client = CreateClient(handler))
+                {
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetFeaturedAppsAsync(source.Token));
+                    Assert.Equal(1, handler.CallCount);
+                }
+            }
+        }
+
+        [Fact]
         public async Task GetFeaturedAppsAsync_CancellationInterruptsRetryDelay()
         {
             // Arrange.

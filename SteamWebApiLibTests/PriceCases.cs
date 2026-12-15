@@ -32,6 +32,8 @@ namespace SteamWebApiLibTests
         {
             yield return new Object[] { -1.0 };
             yield return new Object[] { 14.255 };
+            yield return new Object[] { Double.PositiveInfinity };
+            yield return new Object[] { 1e17 };
         }
     }
 }
