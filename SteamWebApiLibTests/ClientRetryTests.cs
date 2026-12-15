@@ -1,10 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
-using System.Threading;
 using System.Threading.Tasks;
-using SteamWebApiLib;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
 using Xunit;
 
@@ -12,6 +9,8 @@ namespace SteamWebApiLibTests
 {
     public sealed class ClientRetryTests
     {
+        private static readonly TimeSpan CancellationTimeout = TimeSpan.FromSeconds(5);
+
         public ClientRetryTests()
         {
         }
@@ -19,134 +18,106 @@ namespace SteamWebApiLibTests
         #region GetFeaturedAppsAsync Tests
 
         [Fact]
-        public async Task GetFeaturedAppsAsync_StopsAtConfiguredLimitAndDisposesDiscardedResponses()
+        public async Task GetFeaturedAppsAsync_ServerErrors_StopAtRetryLimitAndDisposeAllResponses()
         {
             // Arrange.
-            using (var first = new HttpResponseMessage(HttpStatusCode.InternalServerError))
-            using (var second = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable))
-            using (var third = new HttpResponseMessage(HttpStatusCode.BadGateway))
-            using (var last = new HttpResponseMessage(HttpStatusCode.GatewayTimeout))
+            var errors = new[]
             {
-                var replies = new Queue<HttpResponseMessage>(new[] { first, second, third, last });
-                var handler = new StubHttpMessageHandler(request => replies.Dequeue());
-                using (var client = CreateClient(handler))
-                {
-                    // Act.
-                    await Assert.ThrowsAsync<HttpRequestException>(() => client.GetFeaturedAppsAsync());
-
-                    // Assert.
-                    Assert.Equal(4, handler.CallCount);
-                    AssertDisposed(first);
-                    AssertDisposed(second);
-                    AssertDisposed(third);
-                    AssertDisposed(last);
-                }
+                HttpStatusCode.InternalServerError,
+                HttpStatusCode.ServiceUnavailable,
+                HttpStatusCode.BadGateway,
+                HttpStatusCode.GatewayTimeout,
+            };
+            using (var fixture = RetryFixture.WithResponses(errors, retryAttempts: 3))
+            {
+                // Act & Assert.
+                await Assert.ThrowsAsync<HttpRequestException>(() => fixture.Client.GetFeaturedAppsAsync());
+                Assert.Equal(4, fixture.CallCount);
+                AssertResponsesDisposed(fixture);
             }
         }
 
         [Fact]
-        public async Task GetFeaturedAppsAsync_ReturnsTheSuccessfulRetryAndDisposesBothResponses()
+        public async Task GetFeaturedAppsAsync_SuccessfulRetry_ReturnsAppsAndDisposesBothResponses()
         {
             // Arrange.
-            using (var first = new HttpResponseMessage(HttpStatusCode.InternalServerError))
-            using (var second = StubHttpMessageHandler.Json(SteamResponses.FeaturedApps))
-            {
-                var replies = new Queue<HttpResponseMessage>(new[] { first, second });
-                var handler = new StubHttpMessageHandler(request => replies.Dequeue());
-                using (var client = CreateClient(handler))
-                {
-                    // Act.
-                    var result = await client.GetFeaturedAppsAsync();
-
-                    // Assert.
-                    Assert.Equal(2, handler.CallCount);
-                    Assert.Equal(300, result.FeaturedWin[0].Id);
-                    AssertDisposed(first);
-                    AssertDisposed(second);
-                }
-            }
-        }
-
-        [Fact]
-        public async Task GetFeaturedAppsAsync_DoesNotRetryClientErrors()
-        {
-            // Arrange.
-            var handler = new StubHttpMessageHandler(request => new HttpResponseMessage(HttpStatusCode.BadRequest));
-            using (var client = CreateClient(handler))
+            var replies = new[] { HttpStatusCode.InternalServerError, HttpStatusCode.OK };
+            using (var fixture = RetryFixture.WithResponses(replies))
             {
                 // Act.
-                await Assert.ThrowsAsync<HttpRequestException>(() => client.GetFeaturedAppsAsync());
+                var result = await fixture.Client.GetFeaturedAppsAsync();
 
                 // Assert.
-                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(2, fixture.CallCount);
+                Assert.Equal(SteamResponses.FirstWindowsAppId, result.FeaturedWin[0].Id);
+                AssertResponsesDisposed(fixture);
             }
         }
 
         [Fact]
-        public async Task GetFeaturedAppsAsync_PropagatesTransportFailureWithoutRetry()
+        public async Task GetFeaturedAppsAsync_BadRequest_ThrowsWithoutRetry()
+        {
+            // Arrange.
+            var replies = new[] { HttpStatusCode.BadRequest };
+            using (var fixture = RetryFixture.WithResponses(replies, retryAttempts: 3))
+            {
+                // Act & Assert.
+                await Assert.ThrowsAsync<HttpRequestException>(() => fixture.Client.GetFeaturedAppsAsync());
+                Assert.Equal(1, fixture.CallCount);
+                AssertResponsesDisposed(fixture);
+            }
+        }
+
+        [Fact]
+        public async Task GetFeaturedAppsAsync_TransportFailure_PropagatesOriginalExceptionWithoutRetry()
         {
             // Arrange.
             var failure = new HttpRequestException("Connection lost");
-            var handler = new StubHttpMessageHandler(request => throw failure);
-            using (var client = CreateClient(handler))
+            using (var fixture = RetryFixture.WithTransportFailure(failure, retryAttempts: 3))
             {
-                // Act.
-                var error = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetFeaturedAppsAsync());
-
-                // Assert.
+                // Act & Assert.
+                var error = await Assert.ThrowsAsync<HttpRequestException>(() => fixture.Client.GetFeaturedAppsAsync());
                 Assert.Same(failure, error);
-                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(1, fixture.CallCount);
             }
         }
 
         [Fact]
-        public async Task GetFeaturedAppsAsync_CancellationReachesTheActiveRequest()
-        {
-            using (var source = new CancellationTokenSource())
-            {
-                var handler = new StubHttpMessageHandler((request, token) =>
-                {
-                    source.Cancel();
-                    Assert.True(token.IsCancellationRequested);
-                    token.ThrowIfCancellationRequested();
-                    return StubHttpMessageHandler.Json(SteamResponses.FeaturedApps);
-                });
-                using (var client = CreateClient(handler))
-                {
-                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetFeaturedAppsAsync(source.Token));
-                    Assert.Equal(1, handler.CallCount);
-                }
-            }
-        }
-
-        [Fact]
-        public async Task GetFeaturedAppsAsync_CancellationInterruptsRetryDelay()
+        public async Task GetFeaturedAppsAsync_CallerCancels_CancelsActiveRequest()
         {
             // Arrange.
-            using (var source = new CancellationTokenSource())
-            using (var timeout = new CancellationTokenSource())
-            using (var reply = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable))
+            using (var fixture = RetryFixture.CancelDuringRequest())
             {
-                var handler = new StubHttpMessageHandler(request => reply);
-                using (var client = CreateClient(handler, backoff: 30))
-                {
-                    // The handler completes synchronously. Only the retry delay remains.
-                    var pending = client.GetFeaturedAppsAsync(source.Token);
-                    Assert.Equal(1, handler.CallCount);
-                    Assert.False(pending.IsCompleted);
+                // Act.
+                var pending = fixture.Client.GetFeaturedAppsAsync(fixture.Caller.Token);
 
-                    // Act.
-                    source.Cancel();
+                // Assert.
+                Assert.True(await RetryFixture.CompletesWithinAsync(pending, CancellationTimeout));
+                Assert.True(fixture.ActiveRequestCanceled);
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+                Assert.Equal(1, fixture.CallCount);
+            }
+        }
 
-                    // Assert.
-                    var limit = Task.Delay(TimeSpan.FromSeconds(5), timeout.Token);
-                    var completed = await Task.WhenAny(pending, limit);
-                    timeout.Cancel();
-                    Assert.Same(pending, completed);
-                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
-                    Assert.Equal(1, handler.CallCount);
-                    AssertDisposed(reply);
-                }
+        [Fact]
+        public async Task GetFeaturedAppsAsync_CallerCancelsDuringBackoff_StopsBeforeNextAttempt()
+        {
+            // Arrange.
+            var replies = new[] { HttpStatusCode.ServiceUnavailable };
+            using (var fixture = RetryFixture.WithResponses(replies, backoffSeconds: 30))
+            {
+                var pending = fixture.Client.GetFeaturedAppsAsync(fixture.Caller.Token);
+                Assert.Equal(1, fixture.CallCount);
+                Assert.False(pending.IsCompleted);
+                AssertResponsesDisposed(fixture);
+
+                // Act.
+                fixture.Caller.Cancel();
+
+                // Assert.
+                Assert.True(await RetryFixture.CompletesWithinAsync(pending, CancellationTimeout));
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+                Assert.Equal(1, fixture.CallCount);
             }
         }
 
@@ -154,18 +125,20 @@ namespace SteamWebApiLibTests
 
         #region Helper Methods
 
-        private static SteamApiClient CreateClient(StubHttpMessageHandler handler, Int32 backoff = 0)
+        private static void AssertResponsesDisposed(RetryFixture fixture)
         {
-            var config = new SteamApiConfig { RetryAttempts = 3, RetryBackoffExponent = backoff };
-            return new SteamApiClient(config, handler);
-        }
-
-        private static void AssertDisposed(HttpResponseMessage reply)
-        {
-            Assert.Throws<ObjectDisposedException>(() =>
-            {
-                reply.StatusCode = HttpStatusCode.OK;
-            });
+            Assert.Equal(fixture.CallCount, fixture.Responses.Count);
+            Assert.All(
+                fixture.Responses,
+                response =>
+                {
+                    var status = response.StatusCode;
+                    Assert.Throws<ObjectDisposedException>(() =>
+                    {
+                        response.StatusCode = status;
+                    });
+                }
+            );
         }
 
         #endregion

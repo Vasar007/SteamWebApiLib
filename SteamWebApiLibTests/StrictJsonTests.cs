@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
-using SteamWebApiLib;
+using SteamWebApiLibTests.Helpers;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
 using Xunit;
 
@@ -10,6 +10,9 @@ namespace SteamWebApiLibTests
     [CollectionDefinition(nameof(StrictJsonTests), DisableParallelization = true)]
     public sealed class StrictJsonCollection
     {
+        public StrictJsonCollection()
+        {
+        }
     }
 
     [Collection(nameof(StrictJsonTests))]
@@ -19,37 +22,38 @@ namespace SteamWebApiLibTests
         {
         }
 
+        #region ReadDetails Tests
+
         [Fact]
-        public async Task ExtraContentCheckAppliesToTheWholeResponse()
+        public async Task ReadDetails_StrictJson_RejectsContentOnlyAfterWholeResponse()
         {
+            // Arrange.
             const Int32 id = 42;
-            const String json = @"{""$id"":{""data"":{""steam_appid"":$id,""name"":""Right""},""success"":true}}";
-            var body = SteamResponses.WithId(json, id);
-            var handler = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(body));
-            var previous = JsonConvert.DefaultSettings;
-            try
+            const String name = "Right";
+            const String json = @"{""$id"":{""data"":{""steam_appid"":$id,""name"":""$name""},""success"":true}}";
+            var appUrl = $"https://store.steampowered.com/api/appdetails?appids={id}";
+            var packageUrl = $"https://store.steampowered.com/api/packagedetails?packageids={id}";
+            using (new StrictJsonScope())
+            using (var fixture = ResponseFixture.ForAppAndPackage(appUrl, packageUrl, json, id, name))
+            using (var trailing = ResponseFixture.ForJson(appUrl, json + "{}", id, name))
             {
-                JsonConvert.DefaultSettings = () => new JsonSerializerSettings { CheckAdditionalContent = true };
-                using (var client = new SteamApiClient(null, handler))
-                {
-                    var app = await client.GetSteamAppAsync(id);
-                    var package = await client.GetPackageInfoAsync(id);
+                // Act.
+                var app = await fixture.Client.GetSteamAppAsync(id);
+                var package = await fixture.Client.GetPackageInfoAsync(id);
 
-                    Assert.Equal(id, app.SteamAppId);
-                    Assert.Equal("Right", package.Name);
-                    Assert.Equal(2, handler.CallCount);
-                }
+                // Assert.
+                Assert.Equal(id, app.SteamAppId);
+                Assert.Equal(name, app.Name);
+                Assert.Equal(id, package.SteamPackageId);
+                Assert.Equal(name, package.Name);
+                Assert.Equal(2, fixture.CallCount);
 
-                var trailing = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(body + "{}"));
-                using (var client = new SteamApiClient(null, trailing))
-                {
-                    await Assert.ThrowsAsync<JsonReaderException>(() => client.GetSteamAppAsync(id));
-                }
-            }
-            finally
-            {
-                JsonConvert.DefaultSettings = previous;
+                // Act & Assert.
+                await Assert.ThrowsAsync<JsonReaderException>(() => trailing.Client.GetSteamAppAsync(id));
+                Assert.Equal(1, trailing.CallCount);
             }
         }
+
+        #endregion
     }
 }
