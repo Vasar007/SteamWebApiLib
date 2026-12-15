@@ -38,9 +38,9 @@ namespace SteamWebApiLibTests
         {
             // Arrange.
             using (var fixture = SteamClientFixture.ForCatalog(
-                StoreCatalogTests.CatalogUrl,
+                CatalogFixture.CatalogUrl,
                 SteamResponses.AppList,
-                StoreCatalogTests.TestKey
+                CatalogFixture.TestKey
             ))
             {
                 // Act.
