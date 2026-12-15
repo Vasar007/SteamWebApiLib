@@ -531,7 +531,10 @@ namespace SteamWebApiLib
                         }
                         else if (field == "data" && reader.TokenType == JsonToken.StartObject)
                         {
-                            data = JsonSerializer.CreateDefault().Deserialize<T>(reader);
+                            var serializer = JsonSerializer.CreateDefault();
+                            // The outer reader checks for trailing content after the entire response.
+                            serializer.CheckAdditionalContent = false;
+                            data = serializer.Deserialize<T>(reader);
                         }
                     }
                 }
