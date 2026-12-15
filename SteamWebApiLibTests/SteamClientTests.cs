@@ -84,21 +84,24 @@ namespace SteamWebApiLibTests
             Assert.NotNull(appNews.NewsItems);
 
             Assert.NotEmpty(appNews.NewsItems);
-            Assert.All(appNews.NewsItems, newsItem =>
-            {
-                Assert.NotNull(newsItem);
-                Assert.Equal(SteamResponses.NewsId, newsItem.Gid);
-                Assert.True(newsItem.AppId > 0);
-                Assert.Equal(appId, newsItem.AppId);
-                AssertUtc(new DateTimeOffset(2020, 9, 13, 12, 26, 40, TimeSpan.Zero), newsItem.Date);
-                Assert.NotNull(newsItem.Author);
-                Assert.NotNull(newsItem.Contents);
-                Assert.NotNull(newsItem.FeedLabel);
-                Assert.NotNull(newsItem.FeedName);
-                Assert.NotNull(newsItem.Title);
-                Assert.Equal(SteamResponses.NewsTitle, newsItem.Title);
-                Assert.NotNull(newsItem.Url);
-            });
+            Assert.All(
+                appNews.NewsItems,
+                newsItem =>
+                {
+                    Assert.NotNull(newsItem);
+                    Assert.Equal(SteamResponses.NewsId, newsItem.Gid);
+                    Assert.True(newsItem.AppId > 0);
+                    Assert.Equal(appId, newsItem.AppId);
+                    AssertUtc(new DateTimeOffset(2020, 9, 13, 12, 26, 40, TimeSpan.Zero), newsItem.Date);
+                    Assert.NotNull(newsItem.Author);
+                    Assert.NotNull(newsItem.Contents);
+                    Assert.NotNull(newsItem.FeedLabel);
+                    Assert.NotNull(newsItem.FeedName);
+                    Assert.NotNull(newsItem.Title);
+                    Assert.Equal(SteamResponses.NewsTitle, newsItem.Title);
+                    Assert.NotNull(newsItem.Url);
+                }
+            );
         }
 
         #endregion
@@ -390,21 +393,24 @@ namespace SteamWebApiLibTests
         {
             Assert.NotEmpty(featuredCollection);
             Assert.Equal(firstId, featuredCollection[0].Id);
-            Assert.All(featuredCollection, featuredApp =>
-            {
-                Assert.NotNull(featuredApp);
-                Assert.NotNull(featuredApp.Currency);
-                Assert.NotNull(featuredApp.HeaderImage);
-                Assert.True(featuredApp.Id > 0);
-                Assert.NotNull(featuredApp.LargeCapsuleImage);
-                Assert.NotNull(featuredApp.Name);
-                Assert.NotNull(featuredApp.SmallCapsuleImage);
-                Assert.True(featuredApp.Type >= 0);
-                Assert.Equal(SteamResponses.FeaturedAppType, featuredApp.Type);
-                Assert.Equal(ControllerSupport.Full, featuredApp.ControllerSupport);
-                Assert.Equal(new DateTime(2023, 11, 14, 22, 13, 20, DateTimeKind.Utc), featuredApp.DiscountExpiration);
-                Assert.Equal(DateTimeKind.Utc, featuredApp.DiscountExpiration.Value.Kind);
-            });
+            Assert.All(
+                featuredCollection,
+                featuredApp =>
+                {
+                    Assert.NotNull(featuredApp);
+                    Assert.NotNull(featuredApp.Currency);
+                    Assert.NotNull(featuredApp.HeaderImage);
+                    Assert.True(featuredApp.Id > 0);
+                    Assert.NotNull(featuredApp.LargeCapsuleImage);
+                    Assert.NotNull(featuredApp.Name);
+                    Assert.NotNull(featuredApp.SmallCapsuleImage);
+                    Assert.True(featuredApp.Type >= 0);
+                    Assert.Equal(SteamResponses.FeaturedAppType, featuredApp.Type);
+                    Assert.Equal(ControllerSupport.Full, featuredApp.ControllerSupport);
+                    Assert.Equal(new DateTime(2023, 11, 14, 22, 13, 20, DateTimeKind.Utc), featuredApp.DiscountExpiration);
+                    Assert.Equal(DateTimeKind.Utc, featuredApp.DiscountExpiration.Value.Kind);
+                }
+            );
         }
 
         #endregion
