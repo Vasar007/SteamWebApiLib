@@ -60,6 +60,12 @@
 
         Turkish,
 
-        Ukrainian
+        Ukrainian,
+
+        Latam,
+
+        Vietnamese,
+
+        Indonesian,
     }
 }

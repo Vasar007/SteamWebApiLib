@@ -39,12 +39,24 @@ namespace SteamWebApiLibConsoleApp
 
         private static async Task Examples()
         {
-            var steamApiClient = new SteamApiClient();
+            var config = new SteamApiConfig
+            {
+                ApiKey = Environment.GetEnvironmentVariable("STEAM_WEB_API_KEY"),
+            };
+            using (var client = new SteamApiClient(config))
+            {
+                await ShowStoreExamples(client);
 
-            // Get full list of SteamApps.
-            SteamAppBriefInfoList steamAppList = await steamApiClient.GetAppListAsync();
-            Console.WriteLine($"Got {steamAppList.Apps.Length.ToString()} items.");
+                if (!string.IsNullOrWhiteSpace(config.ApiKey))
+                {
+                    SteamAppBriefInfoList catalog = await client.GetAppListAsync();
+                    Console.WriteLine($"Got {catalog.Apps.Length} items.");
+                }
+            }
+        }
 
+        private static async Task ShowStoreExamples(SteamApiClient steamApiClient)
+        {
             // Get details for SteamApp with ID 292030 (The Witcher 3: Wild Hunt).
             SteamApp steamApp1 = await steamApiClient.GetSteamAppAsync(292030);
             Console.WriteLine($"Got response for {steamApp1.Name}.");

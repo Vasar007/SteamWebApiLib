@@ -1,15 +1,18 @@
 ﻿using System;
+using System.Globalization;
 using Newtonsoft.Json;
 using SteamWebApiLib.Models.AppDetails;
 
 namespace SteamWebApiLib.Models.Common
 {
-    // Converts price strings to double, e.g. 2599 => 25.99
+    // Steam sends integer cents, sometimes as a string.
     public class SteamPriceStringConverter : JsonConverter
     {
+        private const string InvalidPrice = "A Steam price must be a nonnegative integer in cents.";
+
         public override bool CanRead => true;
 
-        public override bool CanWrite => false;
+        public override bool CanWrite => true;
 
 
         public SteamPriceStringConverter()
@@ -19,25 +22,49 @@ namespace SteamWebApiLib.Models.Common
         public override object ReadJson(JsonReader reader, Type objectType, object existingValue,
             JsonSerializer serializer)
         {
-            if (reader.TokenType == JsonToken.Null) return null;
-            var value = reader.Value.ToString();
-
-            if (value.Length < 2)
+            if (reader.TokenType == JsonToken.Null && objectType == typeof(double?))
             {
-                return double.Parse($".{value}");
+                return null;
             }
 
-            return double.Parse(value.Insert(value.Length - 2, "."));
+            if (reader.TokenType == JsonToken.Integer && reader.Value is long cents && cents >= 0)
+            {
+                return cents / 100.0;
+            }
+
+            if (reader.TokenType == JsonToken.String || reader.TokenType == JsonToken.Integer)
+            {
+                var text = Convert.ToString(reader.Value, CultureInfo.InvariantCulture);
+                if (long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out cents))
+                {
+                    return cents / 100.0;
+                }
+            }
+
+            throw new JsonSerializationException(InvalidPrice);
         }
 
         public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
         {
-            throw new NotImplementedException();
+            if (value == null)
+            {
+                writer.WriteNull();
+                return;
+            }
+
+            var amount = (double)value;
+            var cents = Math.Round(amount * 100);
+            if (cents < 0 || cents >= long.MaxValue || cents / 100.0 != amount)
+            {
+                throw new JsonSerializationException(InvalidPrice);
+            }
+
+            writer.WriteValue((long)cents);
         }
 
         public override bool CanConvert(Type objectType)
         {
-            throw new NotImplementedException();
+            return objectType == typeof(double) || objectType == typeof(double?);
         }
     }
 
