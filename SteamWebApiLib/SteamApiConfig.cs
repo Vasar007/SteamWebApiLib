@@ -21,6 +21,12 @@
         public string? ApiKey { get; set; }
 
         /// <summary>
+        /// Request only games on every catalog page. By default the catalog also includes
+        /// downloadable content, software, videos and hardware.
+        /// </summary>
+        public bool CatalogGamesOnly { get; set; }
+
+        /// <summary>
         /// The number of retries for HTTP responses with a status of 500 or higher.
         /// </summary>
         public int RetryAttempts { get; set; } = 2;

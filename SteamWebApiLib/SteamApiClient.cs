@@ -35,10 +35,12 @@ namespace SteamWebApiLib
         internal HttpMessageHandler CatalogHandler { get; }
 
         private const string CatalogOrigin = "https://api.steampowered.com";
-        private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/" +
-            "?include_games=true&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
+        private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/?include_games=true";
+        private const string AllCategories = "&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
+        private const string GamesOnly = "&include_dlc=false&include_software=false&include_videos=false&include_hardware=false";
 
         private readonly SteamApiConfig _config;
+        private readonly HttpMessageHandler _handler;
 
         private bool _disposedValue;
 
@@ -55,7 +57,56 @@ namespace SteamWebApiLib
         internal static HttpClientHandler CreateCatalogHandler()
         {
             // A redirect must never forward the catalog key to another host.
-            return new HttpClientHandler { AllowAutoRedirect = false };
+            return new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false };
+        }
+
+        /// <summary>
+        /// Creates a client with independent transports for ordinary requests and the authenticated catalog.
+        /// </summary>
+        /// <param name="config">Endpoints, API key and retry settings.</param>
+        /// <param name="handler">The transport for all requests except the catalog.</param>
+        /// <param name="catalogHandler">A trusted transport that receives the catalog key.</param>
+        /// <returns>A client that owns both handler chains. On failure the caller retains ownership.</returns>
+        /// <remarks>
+        /// Do not change or reuse either chain after construction. A custom catalog handler must
+        /// preserve the destination, avoid redirects and cookies, and keep the key out of logs.
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        /// <exception cref="ArgumentException">The chains overlap, are incomplete or allow catalog redirects or cookies.</exception>
+        public static SteamApiClient CreateWithHandlers(
+            SteamApiConfig config,
+            HttpMessageHandler handler,
+            HttpMessageHandler catalogHandler
+        )
+        {
+            ArgumentNullException.ThrowIfNull(config);
+            ArgumentNullException.ThrowIfNull(handler);
+            ArgumentNullException.ThrowIfNull(catalogHandler);
+            return new SteamApiClient(config, handler, catalogHandler);
+        }
+
+        private static void ValidateHandlers(HttpMessageHandler handler, HttpMessageHandler catalogHandler)
+        {
+            var seen = new HashSet<HttpMessageHandler>(ReferenceEqualityComparer.Instance);
+
+            HttpMessageHandler Visit(HttpMessageHandler current, string parameter)
+            {
+                while (seen.Add(current))
+                {
+                    if (current is not DelegatingHandler wrapper) return current;
+                    current = wrapper.InnerHandler ?? throw new ArgumentException("Missing inner handler.", parameter);
+                }
+
+                throw new ArgumentException("Handler chains must be separate and acyclic.", parameter);
+            }
+
+            Visit(handler, nameof(handler));
+            var transport = Visit(catalogHandler, nameof(catalogHandler));
+            if (transport is HttpClientHandler { AllowAutoRedirect: true } or HttpClientHandler { UseCookies: true }
+                or SocketsHttpHandler { AllowAutoRedirect: true } or SocketsHttpHandler { UseCookies: true })
+            {
+                throw new ArgumentException("Disable catalog redirects and cookies.", nameof(catalogHandler));
+            }
         }
 
         internal SteamApiClient(SteamApiConfig? config, HttpMessageHandler handler)
@@ -65,7 +116,9 @@ namespace SteamWebApiLib
 
         internal SteamApiClient(SteamApiConfig? config, HttpMessageHandler handler, HttpMessageHandler? catalogHandler)
         {
+            if (catalogHandler != null) ValidateHandlers(handler, catalogHandler);
             _config = config ?? new SteamApiConfig();
+            _handler = handler;
             _httpClient = new HttpClient(handler);
             CatalogHandler = catalogHandler ?? handler;
             _catalogClient = new HttpClient(CatalogHandler, disposeHandler: CatalogHandler != handler);
@@ -79,6 +132,9 @@ namespace SteamWebApiLib
         /// <param name="token">Cancels the request and any retry delay.</param>
         /// <returns>App IDs and names in catalog order.</returns>
         /// <exception cref="InvalidOperationException">The API key or Web API address is invalid.</exception>
+        /// <exception cref="HttpRequestException">The transport failed or the final HTTP status was not 200.</exception>
+        /// <exception cref="SteamApiBadRequestException">The page or its continuation cursor was invalid.</exception>
+        /// <exception cref="OperationCanceledException">The caller canceled the request or the request timed out.</exception>
         public async Task<SteamAppBriefInfoList> GetAppListAsync(CancellationToken token = default)
         {
             token.ThrowIfCancellationRequested();
@@ -97,11 +153,12 @@ namespace SteamWebApiLib
             }
 
             var policy = GetRetryPolicy();
+            var pageUrl = CatalogUrl + (_config.CatalogGamesOnly ? GamesOnly : AllCategories);
             var apps = new List<SteamAppBriefInfo>();
             int cursor = 0;
             do
             {
-                var url = CatalogUrl;
+                var url = pageUrl;
                 if (cursor != 0)
                 {
                     url += "&last_appid=" + cursor.ToString(CultureInfo.InvariantCulture);
@@ -113,10 +170,18 @@ namespace SteamWebApiLib
                     token.ThrowIfCancellationRequested();
                     if (response.StatusCode != HttpStatusCode.OK)
                     {
-                        throw new HttpRequestException($"The Steam catalog returned HTTP {(int)response.StatusCode}.");
+                        throw new HttpRequestException(
+                            $"The Steam catalog returned HTTP {(int)response.StatusCode}.",
+                            inner: null,
+                            statusCode: response.StatusCode
+                        );
                     }
 
-                    using (var stream = await response.Content.ReadAsStreamAsync())
+                    // Bound the successful body read separately after the headers arrive.
+                    using var bodyTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    bodyTimeout.CancelAfter(_catalogClient.Timeout);
+                    await response.Content.LoadIntoBufferAsync(bodyTimeout.Token);
+                    using (var stream = await response.Content.ReadAsStreamAsync(bodyTimeout.Token))
                     {
                         var charset = response.Content.Headers.ContentType?.CharSet;
                         cursor = CatalogPageReader.Read(stream, charset, apps, cursor, token);
@@ -131,10 +196,12 @@ namespace SteamWebApiLib
 
         private async Task<HttpResponseMessage> SendCatalogRequestAsync(string url, string key, CancellationToken token)
         {
+            // Handler settings can change until the first request.
+            if (!ReferenceEquals(_handler, CatalogHandler)) ValidateHandlers(_handler, CatalogHandler);
             using (var request = new HttpRequestMessage(HttpMethod.Get, url))
             {
                 request.Headers.Add("x-webapi-key", key);
-                return await _catalogClient.SendAsync(request, token);
+                return await _catalogClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
             }
         }
 
@@ -503,8 +570,14 @@ namespace SteamWebApiLib
             {
                 _disposedValue = true;
 
-                _httpClient.Dispose();
-                _catalogClient.Dispose();
+                try
+                {
+                    _httpClient.Dispose();
+                }
+                finally
+                {
+                    _catalogClient.Dispose();
+                }
             }
         }
 

@@ -61,6 +61,28 @@ Keep the default Web API address in [SteamApiConfig][config]. The
 and refuses redirects. If any page fails, the call throws an exception
 without returning a partial list.
 
+The default catalog includes games, downloadable content, software,
+videos and hardware. Set `SteamApiConfig.CatalogGamesOnly` to `true`
+for games alone. Each call uses the same filter on every page and
+starts at the beginning of the catalog.
+
+For a failed HTTP response, inspect `HttpRequestException.StatusCode`.
+Invalid pages raise `SteamApiBadRequestException`. Pass a cancellation
+token to stop the request or the retry delay. Update your cache only
+after the call returns the complete list.
+
+### Supply a test transport
+
+Use `SteamApiClient.CreateWithHandlers(config, handler, catalogHandler)`
+with two independent, trusted handler chains. Only the catalog handler
+receives the key. Use a synthetic 32-digit hexadecimal key for offline
+tests. Keep the default catalog origin even with a test transport.
+
+Disable cookies and redirects on the catalog transport. Custom handlers
+must preserve the destination and keep the key out of logs. After the
+factory returns, the client owns both chains. Do not reuse or change
+them. If construction fails, dispose of both handlers yourself.
+
 ## Run the offline tests
 
 The [tests] use local responses and need no key. Install the .NET 10
