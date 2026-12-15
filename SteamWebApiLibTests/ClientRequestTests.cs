@@ -147,7 +147,7 @@ namespace SteamWebApiLibTests
 
                 // Assert.
                 Assert.Equal(1, handler.CallCount);
-                Assert.Equal("New map", Assert.Single(news.NewsItems).Title);
+                Assert.Equal(SteamResponses.NewsTitle, Assert.Single(news.NewsItems).Title);
             }
         }
 
