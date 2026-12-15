@@ -1,11 +1,10 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using SteamWebApiLib;
 using SteamWebApiLib.Models.Requests;
 using SteamWebApiLib.Models.Reviews;
+using SteamWebApiLibTests.Helpers;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
 using SteamWebApiLibTests.TestCases;
 using Xunit;
@@ -15,16 +14,12 @@ namespace SteamWebApiLibTests
     public sealed class ClientRequestTests
     {
         private const Int32 AppId = 42;
-        private const String Store = "https://store.invalid";
+        private const String Store = SteamClientFixture.StoreUrl;
         private static readonly String NewsUrl = $"https://api.steampowered.com/ISteamNews/GetNewsForApp/v0002/?format=json&appid={AppId}";
         private static readonly String ReviewsUrl = $"{Store}/appreviews/{AppId}?json=1&filter=all";
         private const String PurchaseFilter = "&language=all&review_type=all&purchase_type=";
         private const String DefaultFilters = PurchaseFilter + "all";
         private static readonly String PackageUrl = $"{Store}/api/packagedetails?packageids={AppId}";
-
-        private static readonly String NewsBody = SteamResponses.WithId(SteamResponses.News, AppId);
-        private static readonly String AppBody = SteamResponses.WithId(SteamResponses.AppDetails, AppId);
-        private static readonly String PackageBody = SteamResponses.WithId(SteamResponses.Package, AppId);
 
         public ClientRequestTests()
         {
@@ -39,9 +34,14 @@ namespace SteamWebApiLibTests
             // Arrange.
             var url = ReviewsUrl + PurchaseFilter + code;
             var request = new GetReviewsRequest(AppId) { PurchaseType = purchaseType };
+            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.Reviews))
+            {
+                // Act.
+                await fixture.Client.GetReviewsAsync(request);
 
-            // Act & Assert.
-            await AssertRequestAsync(url, SteamResponses.Reviews, client => client.GetReviewsAsync(request));
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+            }
         }
 
         [Fact]
@@ -54,9 +54,14 @@ namespace SteamWebApiLibTests
                 Language = "english#extra&x=1",
                 ReviewType = ReviewType.Positive,
             };
+            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.Reviews))
+            {
+                // Act.
+                await fixture.Client.GetReviewsAsync(request);
 
-            // Act & Assert.
-            await AssertRequestAsync(url, SteamResponses.Reviews, client => client.GetReviewsAsync(request));
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+            }
         }
 
         [Fact]
@@ -66,9 +71,14 @@ namespace SteamWebApiLibTests
             const Int32 days = 14;
             var request = new GetReviewsRequest(AppId) { DayRange = days };
             var url = ReviewsUrl + DefaultFilters + "&day_range=" + days;
+            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.Reviews))
+            {
+                // Act.
+                await fixture.Client.GetReviewsAsync(request);
 
-            // Act & Assert.
-            await AssertRequestAsync(url, SteamResponses.Reviews, client => client.GetReviewsAsync(request));
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+            }
         }
 
         [Fact]
@@ -77,29 +87,20 @@ namespace SteamWebApiLibTests
             // Arrange.
             const Int32 offset = 20;
             const String cursor = "a+b/=";
-            const String page = @"{""success"":1,""reviews"":[],""cursor"":""" + cursor + @"""}";
-            var urls = new Queue<String>(new[]
-            {
-                ReviewsUrl + DefaultFilters + "&start_offset=" + offset,
-                ReviewsUrl + DefaultFilters + "&cursor=a%2Bb%2F%3D",
-            });
-            var handler = new StubHttpMessageHandler(message =>
-            {
-                StubHttpMessageHandler.AssertUrl(urls.Dequeue(), message);
-                return StubHttpMessageHandler.Json(page);
-            });
+            var firstUrl = ReviewsUrl + DefaultFilters + "&start_offset=" + offset;
+            var nextUrl = ReviewsUrl + DefaultFilters + "&cursor=a%2Bb%2F%3D";
             var request = new GetReviewsRequest(AppId) { StartOffset = offset };
-            using (var client = CreateClient(handler))
+            using (var fixture = RequestClients.ReviewPages(firstUrl, nextUrl, cursor))
             {
                 // Act.
-                var first = await client.GetReviewsAsync(request);
+                var first = await fixture.Client.GetReviewsAsync(request);
                 request.Cursor = first.Cursor;
-                await client.GetReviewsAsync(request);
+                await fixture.Client.GetReviewsAsync(request);
 
                 // Assert.
                 Assert.Equal(cursor, first.Cursor);
                 Assert.Empty(first.Reviews);
-                Assert.Empty(urls);
+                Assert.Equal(2, fixture.CallCount);
             }
         }
 
@@ -111,14 +112,13 @@ namespace SteamWebApiLibTests
                 {""language"":""latam""},{""language"":""vietnamese""},{""language"":""indonesian""}
             ]}";
             var request = new GetReviewsRequest(AppId);
-            var handler = new StubHttpMessageHandler(ReviewsUrl + DefaultFilters, page);
-            using (var client = CreateClient(handler))
+            using (var fixture = SteamClientFixture.ForResponse(ReviewsUrl + DefaultFilters, page))
             {
                 // Act.
-                var result = await client.GetReviewsAsync(request);
+                var result = await fixture.Client.GetReviewsAsync(request);
 
                 // Assert.
-                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(1, fixture.CallCount);
                 var expected = new[] { "Latam", "Vietnamese", "Indonesian" };
                 Assert.Equal(expected, result.Reviews.Select(review => review.Language.ToString()));
             }
@@ -139,14 +139,13 @@ namespace SteamWebApiLibTests
                 EndDate = new DateTimeOffset(2021, 1, 1, 2, 0, 5, TimeSpan.FromHours(2)),
             };
             var url = NewsUrl + $"&count={count}&enddate=1609459205";
-            var handler = new StubHttpMessageHandler(url, NewsBody);
-            using (var client = new SteamApiClient(null, handler))
+            using (var fixture = RequestClients.WithDefaults(url, SteamResponses.News, AppId))
             {
                 // Act.
-                var news = await client.GetAppNewsAsync(request);
+                var news = await fixture.Client.GetAppNewsAsync(request);
 
                 // Assert.
-                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(1, fixture.CallCount);
                 Assert.Equal(SteamResponses.NewsTitle, Assert.Single(news.NewsItems).Title);
             }
         }
@@ -159,9 +158,14 @@ namespace SteamWebApiLibTests
             const Int32 count = 1;
             var url = NewsUrl + $"&count={count}&maxlength={length}";
             var request = new GetNewsRequest(AppId) { Count = count, MaxLength = length };
+            using (var fixture = RequestClients.WithDefaults(url, SteamResponses.News, AppId))
+            {
+                // Act.
+                await fixture.Client.GetAppNewsAsync(request);
 
-            // Act & Assert.
-            await AssertRequestAsync(url, NewsBody, client => client.GetAppNewsAsync(request));
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+            }
         }
 
         #endregion
@@ -171,13 +175,18 @@ namespace SteamWebApiLibTests
         [Fact]
         public async Task StoreRequests_DefaultOverloads_OmitCountryAndLanguage()
         {
-            // Arrange, Act & Assert.
-            await AssertRequestAsync(PackageUrl, PackageBody, client => client.GetPackageInfoAsync(AppId));
-            await AssertRequestAsync(
-                Store + "/api/featured",
-                SteamResponses.FeaturedApps,
-                client => client.GetFeaturedAppsAsync()
-            );
+            // Arrange.
+            using (var packages = SteamClientFixture.ForResponse(PackageUrl, SteamResponses.Package, AppId))
+            using (var featured = SteamClientFixture.ForResponse(Store + "/api/featured", SteamResponses.FeaturedApps))
+            {
+                // Act.
+                await packages.Client.GetPackageInfoAsync(AppId);
+                await featured.Client.GetFeaturedAppsAsync();
+
+                // Assert.
+                Assert.Equal(1, packages.CallCount);
+                Assert.Equal(1, featured.CallCount);
+            }
         }
 
         [Fact]
@@ -187,27 +196,26 @@ namespace SteamWebApiLibTests
             const CountryCode country = CountryCode.Czechia;
             const String query = "cc=CZ";
 
-            // Act & Assert.
-            await AssertRequestAsync(
-                $"{Store}/api/appdetails?appids={AppId}&{query}",
-                AppBody,
-                client => client.GetSteamAppAsync(AppId, country)
-            );
-            await AssertRequestAsync(
-                PackageUrl + "&" + query,
-                PackageBody,
-                client => client.GetPackageInfoAsync(AppId, country)
-            );
-            await AssertRequestAsync(
-                $"{Store}/api/featured?{query}",
-                SteamResponses.FeaturedApps,
-                client => client.GetFeaturedAppsAsync(country)
-            );
-            await AssertRequestAsync(
-                $"{Store}/api/featuredcategories?{query}",
-                SteamResponses.FeaturedCategories,
-                client => client.GetFeaturedCategoriesAsync(country)
-            );
+            var appUrl = $"{Store}/api/appdetails?appids={AppId}&{query}";
+            var featuredUrl = $"{Store}/api/featured?{query}";
+            var categoriesUrl = $"{Store}/api/featuredcategories?{query}";
+            using (var apps = SteamClientFixture.ForResponse(appUrl, SteamResponses.AppDetails, AppId))
+            using (var packages = SteamClientFixture.ForResponse(PackageUrl + "&" + query, SteamResponses.Package, AppId))
+            using (var featured = SteamClientFixture.ForResponse(featuredUrl, SteamResponses.FeaturedApps))
+            using (var categories = SteamClientFixture.ForResponse(categoriesUrl, SteamResponses.FeaturedCategories))
+            {
+                // Act.
+                await apps.Client.GetSteamAppAsync(AppId, country);
+                await packages.Client.GetPackageInfoAsync(AppId, country);
+                await featured.Client.GetFeaturedAppsAsync(country);
+                await categories.Client.GetFeaturedCategoriesAsync(country);
+
+                // Assert.
+                Assert.Equal(1, apps.CallCount);
+                Assert.Equal(1, packages.CallCount);
+                Assert.Equal(1, featured.CallCount);
+                Assert.Equal(1, categories.CallCount);
+            }
         }
 
         [Fact]
@@ -215,14 +223,13 @@ namespace SteamWebApiLibTests
         {
             // Arrange.
             var url = $"https://store.steampowered.com/api/appdetails?appids={AppId}";
-            var handler = new StubHttpMessageHandler(url, AppBody);
-            using (var client = new SteamApiClient(null, handler))
+            using (var fixture = RequestClients.WithDefaults(url, SteamResponses.AppDetails, AppId))
             {
                 // Act.
-                await client.GetSteamAppAsync(AppId);
+                await fixture.Client.GetSteamAppAsync(AppId);
 
                 // Assert.
-                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(1, fixture.CallCount);
             }
         }
 
@@ -232,59 +239,20 @@ namespace SteamWebApiLibTests
             // Arrange.
             const CountryCode country = CountryCode.Unknown;
             const Language language = Language.Italian;
-            var bodies = new Queue<String>(new[]
+            var recorder = new StoreQueryRecorder();
+            using (var fixture = recorder.ForAppAndStorePages(AppId))
+            using (new CultureScope("tr-TR"))
             {
-                AppBody,
-                PackageBody,
-                SteamResponses.FeaturedApps,
-                SteamResponses.FeaturedCategories,
-            });
-            var queries = new List<String>();
-            var handler = new StubHttpMessageHandler(message =>
-            {
-                queries.Add(message.RequestUri.Query.TrimStart('?'));
-                return StubHttpMessageHandler.Json(bodies.Dequeue());
-            });
-            var original = CultureInfo.CurrentCulture;
-            try
-            {
-                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
-                using (var client = CreateClient(handler))
-                {
-                    // Act.
-                    await client.GetSteamAppAsync(AppId, country, language);
-                    await client.GetPackageInfoAsync(AppId, country, language);
-                    await client.GetFeaturedAppsAsync(country, language);
-                    await client.GetFeaturedCategoriesAsync(country, language);
-                }
-            }
-            finally
-            {
-                CultureInfo.CurrentCulture = original;
-            }
+                // Act.
+                await fixture.Client.GetSteamAppAsync(AppId, country, language);
+                await fixture.Client.GetPackageInfoAsync(AppId, country, language);
+                await fixture.Client.GetFeaturedAppsAsync(country, language);
+                await fixture.Client.GetFeaturedCategoriesAsync(country, language);
 
-            // Assert.
-            Assert.Equal(4, handler.CallCount);
-            Assert.Empty(bodies);
-            Assert.All(queries, query => Assert.Contains("l=italian", query.Split('&')));
-        }
-
-        #endregion
-
-        #region Helper Methods
-
-        private static SteamApiClient CreateClient(StubHttpMessageHandler handler)
-        {
-            return new SteamApiClient(new SteamApiConfig { SteamStoreBaseUrl = Store }, handler);
-        }
-
-        private static async Task AssertRequestAsync(String url, String body, Func<SteamApiClient, Task> send)
-        {
-            var handler = new StubHttpMessageHandler(url, body);
-            using (var client = CreateClient(handler))
-            {
-                await send(client);
-                Assert.Equal(1, handler.CallCount);
+                // Assert.
+                Assert.Equal(4, fixture.CallCount);
+                Assert.Equal(4, recorder.Queries.Count);
+                Assert.All(recorder.Queries, query => Assert.Contains("l=italian", query.Split('&')));
             }
         }
 
