@@ -4,8 +4,7 @@ using System.Runtime.Serialization;
 namespace SteamWebApiLib.Exceptions
 {
     /// <summary>
-    /// Provides library specific exception to show that the problem occurred while the client was 
-    /// running.
+    /// Steam reported a failure or the response lacks data required for the request.
     /// </summary>
     [Serializable]
     public class SteamApiBadRequestException : Exception
@@ -18,7 +17,7 @@ namespace SteamWebApiLib.Exceptions
         }
 
         /// <summary>
-        /// Creates the exception with description.
+        /// Describes the response error.
         /// </summary>
         /// <param name="message">Exception description.</param>
         public SteamApiBadRequestException(string message)
@@ -27,10 +26,10 @@ namespace SteamWebApiLib.Exceptions
         }
 
         /// <summary>
-        /// Creates the exception with description and inner cause.
+        /// Describes the response error and preserves the cause.
         /// </summary>
         /// <param name="message">Exception description.</param>
-        /// <param name="innerException">Exception inner cause.</param>
+        /// <param name="innerException">The original exception.</param>
         public SteamApiBadRequestException(string message, Exception innerException)
           : base(message, innerException)
         {
@@ -38,8 +37,6 @@ namespace SteamWebApiLib.Exceptions
 
         /// <summary>
         /// Creates the exception from serialized data.
-        /// Usual scenario is when exception is occured somewhere on the remote workstation
-        /// and we have to re-create/re-throw the exception on the local machine.
         /// </summary>
         /// <param name="info">Serialization info.</param>
         /// <param name="context">Serialization context.</param>

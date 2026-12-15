@@ -6,7 +6,7 @@
     <title>$title$</title>
     <authors>$author$</authors>
     <owners>$author$</owners>
-    <licenseUrl>https://github.com/Vasar007/SteamWebApiLib/blob/master/LICENSE.md</licenseUrl>
+    <licenseUrl>https://github.com/Vasar007/SteamWebApiLib/blob/master/LICENSE</licenseUrl>
     <projectUrl>$projectUrl$</projectUrl>
     <repositoryUrl>$repositoryUrl$</repositoryUrl>
     <repositoryType>$repositoryType$</repositoryType>

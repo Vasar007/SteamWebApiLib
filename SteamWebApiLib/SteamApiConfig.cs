@@ -1,12 +1,12 @@
 ﻿namespace SteamWebApiLib
 {
     /// <summary>
-    /// Contains additional data for client.
+    /// Configures the Steam endpoints, catalog key and retry delays.
     /// </summary>
     public sealed class SteamApiConfig
     {
         /// <summary>
-        /// The Steam API URL.
+        /// The Web API address for news. Catalog requests require the default HTTPS origin.
         /// </summary>
         public string SteamPoweredBaseUrl { get; set; } = "https://api.steampowered.com";
 
@@ -16,7 +16,7 @@
         public string SteamStoreBaseUrl { get; set; } = "https://store.steampowered.com";
 
         /// <summary>
-        /// The Steam Web API key for catalog requests only.
+        /// The 32-character hexadecimal Web API key. Only catalog requests use this key.
         /// </summary>
         public string ApiKey { get; set; }
 
@@ -26,13 +26,13 @@
         public int RetryAttempts { get; set; } = 2;
 
         /// <summary>
-        /// The number of retries will be an exponent of this number.
+        /// The base for retry delays in seconds. A base of 2 gives delays of 2, 4 and 8 seconds for three retries.
         /// </summary>
         public int RetryBackoffExponent { get; set; } = 2;
 
 
         /// <summary>
-        /// Initilaizes config by default values.
+        /// Uses the default Steam endpoints and retry policy.
         /// </summary>
         public SteamApiConfig()
         {
