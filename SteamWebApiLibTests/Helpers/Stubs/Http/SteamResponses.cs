@@ -70,7 +70,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             ""success"": 1, ""query_summary"": { ""num_reviews"": 1 },
             ""reviews"": [{
                 ""recommendationid"": ""8123"", ""author"": {
-                    ""steamid"": ""12345"", ""playtime_forever"": 183, ""playtime_last_two_weeks"": 47,
+                    ""steamid"": ""76561198000012345"", ""playtime_forever"": 183, ""playtime_last_two_weeks"": 47,
                     ""last_played"": 1609459207
                 },
                 ""timestamp_created"": 1609459260, ""timestamp_updated"": 1609545723,

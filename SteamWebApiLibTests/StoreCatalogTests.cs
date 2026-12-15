@@ -274,7 +274,8 @@ namespace SteamWebApiLibTests
         {
             // Arrange.
             var handler = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(SteamResponses.AppList));
-            var client = CreateClient(handler);
+            var catalog = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(SteamResponses.AppList));
+            var client = new SteamApiClient(new SteamApiConfig { ApiKey = TestKey }, handler, catalog);
 
             // Act.
             client.Dispose();
@@ -284,6 +285,9 @@ namespace SteamWebApiLibTests
             await Assert.ThrowsAsync<ObjectDisposedException>(() => client.GetAppListAsync());
             await Assert.ThrowsAsync<ObjectDisposedException>(() => client.GetFeaturedAppsAsync());
             Assert.Equal(0, handler.CallCount);
+            Assert.Equal(0, catalog.CallCount);
+            Assert.True(handler.IsDisposed);
+            Assert.True(catalog.IsDisposed);
         }
 
         #endregion

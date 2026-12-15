@@ -87,6 +87,7 @@ namespace SteamWebApiLibTests
             Assert.All(appNews.NewsItems, newsItem =>
             {
                 Assert.NotNull(newsItem);
+                Assert.Equal(123L, newsItem.Gid);
                 Assert.True(newsItem.AppId > 0);
                 Assert.Equal(appId, newsItem.AppId);
                 AssertUtc(new DateTimeOffset(2020, 9, 13, 12, 26, 40, TimeSpan.Zero), newsItem.Date);
@@ -245,6 +246,8 @@ namespace SteamWebApiLibTests
             {
                 Assert.NotNull(review);
                 Assert.NotNull(review.Author);
+                Assert.Equal(8123, review.RecommendationId);
+                Assert.Equal(76561198000012345UL, review.Author.SteamId);
                 Assert.NotNull(review.Comment);
                 Assert.True(review.CommentCount >= 0);
                 Assert.True(review.VotesFunny >= 0);

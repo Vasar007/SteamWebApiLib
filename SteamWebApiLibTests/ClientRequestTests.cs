@@ -157,6 +157,21 @@ namespace SteamWebApiLibTests
         #region Store Requests
 
         [Fact]
+        public async Task StoreRequests_DefaultOverloadsOmitCountryAndLanguage()
+        {
+            await AssertRequestAsync(
+                $"{Store}/api/packagedetails?packageids={AppId}",
+                SteamResponses.WithId(SteamResponses.Package, AppId),
+                client => client.GetPackageInfoAsync(AppId)
+            );
+            await AssertRequestAsync(
+                Store + "/api/featured",
+                SteamResponses.FeaturedApps,
+                client => client.GetFeaturedAppsAsync()
+            );
+        }
+
+        [Fact]
         public async Task StoreRequests_CountryOnlyOverloadsSendCountryWithoutLanguage()
         {
             // Arrange.

@@ -15,6 +15,8 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
 
         public Int32 CallCount { get; private set; }
 
+        public Boolean IsDisposed { get; private set; }
+
         public StubHttpMessageHandler(String expectedUrl, String json)
         {
             _respond = (request, token) =>
@@ -44,6 +46,12 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Empty(request.RequestUri.Fragment);
             return Task.FromResult(_respond(request, cancellationToken));
+        }
+
+        protected override void Dispose(Boolean disposing)
+        {
+            IsDisposed = true;
+            base.Dispose(disposing);
         }
 
         public static void AssertUrl(String expectedUrl, HttpRequestMessage request)
