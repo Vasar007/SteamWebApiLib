@@ -8,6 +8,16 @@ namespace SteamWebApiLib.Models.AppDetails
 {
     public class SteamApp : IEquatable<SteamApp>
     {
+        private static readonly JsonSerializerSettings SerializerSettings = new JsonSerializerSettings
+        {
+            MetadataPropertyHandling = MetadataPropertyHandling.Ignore,
+            DateParseHandling = DateParseHandling.None,
+            Converters =
+            {
+                new IsoDateTimeConverter { DateTimeStyles = DateTimeStyles.AssumeUniversal },
+            },
+        };
+
         [JsonProperty("type")]
         public string Type { get; set; }
 
@@ -118,17 +128,7 @@ namespace SteamWebApiLib.Models.AppDetails
 
         public static SteamApp FromJson(string json)
         {
-
-            var serializerSettings = new JsonSerializerSettings
-            {
-                MetadataPropertyHandling = MetadataPropertyHandling.Ignore,
-                DateParseHandling = DateParseHandling.None,
-                Converters = {
-                    new IsoDateTimeConverter { DateTimeStyles = DateTimeStyles.AssumeUniversal }
-                },
-            };
-
-            return JsonConvert.DeserializeObject<SteamApp>(json, serializerSettings);
+            return JsonConvert.DeserializeObject<SteamApp>(json, SerializerSettings);
         }
 
         #region IEquatable<SteamApp> Implementation
