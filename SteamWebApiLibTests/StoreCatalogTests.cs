@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using SteamWebApiLib;
@@ -77,18 +78,23 @@ namespace SteamWebApiLibTests
             const Int32 appId = 440;
             var bodies = new Queue<String>(new[]
             {
-                SteamResponses.AppList,
                 SteamResponses.WithId(SteamResponses.News, appId),
                 SteamResponses.FeaturedCategories,
             });
             var requests = new List<HttpRequestMessage>();
+            var catalog = new StubHttpMessageHandler(request =>
+            {
+                requests.Add(request);
+                return StubHttpMessageHandler.Json(SteamResponses.AppList);
+            });
             var handler = new StubHttpMessageHandler(request =>
             {
                 requests.Add(request);
                 return StubHttpMessageHandler.Json(bodies.Dequeue());
             });
+            var config = new SteamApiConfig { ApiKey = TestKey };
 
-            using (var client = CreateClient(handler))
+            using (var client = new SteamApiClient(config, handler, catalog))
             {
                 // Act.
                 await client.GetAppListAsync();
@@ -96,6 +102,8 @@ namespace SteamWebApiLibTests
                 await client.GetFeaturedCategoriesAsync();
 
                 // Assert.
+                Assert.Equal(1, catalog.CallCount);
+                Assert.Equal(2, handler.CallCount);
                 Assert.Equal(3, requests.Count);
                 Assert.All(requests.Skip(1), request =>
                 {
@@ -145,6 +153,23 @@ namespace SteamWebApiLibTests
         }
 
         [Fact]
+        public async Task GetAppListAsync_UsesTheDeclaredEncodingForNames()
+        {
+            const String body = @"{""response"":{""apps"":[{""appid"":42,""name"":""Café""}]}}";
+            var handler = new StubHttpMessageHandler(request => new HttpResponseMessage
+            {
+                Content = new StringContent(body, Encoding.Unicode, "application/json"),
+            });
+            using (var client = CreateClient(handler))
+            {
+                var catalog = await client.GetAppListAsync();
+
+                Assert.Equal("Café", Assert.Single(catalog.Apps).Name);
+                Assert.Equal(1, handler.CallCount);
+            }
+        }
+
+        [Fact]
         public async Task GetAppListAsync_RejectsPartialContentEvenWithValidJson()
         {
             // Arrange.
@@ -163,8 +188,9 @@ namespace SteamWebApiLibTests
         [Fact]
         public void CatalogTransportDoesNotForwardTheKeyOnRedirect()
         {
-            using (var handler = SteamApiClient.CreateCatalogHandler())
+            using (var client = new SteamApiClient())
             {
+                var handler = Assert.IsType<HttpClientHandler>(client.CatalogHandler);
                 Assert.False(handler.AllowAutoRedirect);
             }
         }
@@ -271,6 +297,7 @@ namespace SteamWebApiLibTests
                 Add(new Object[] { " ", Origin });
                 Add(new Object[] { "short", Origin });
                 Add(new Object[] { new String('z', 32), Origin });
+                Add(new Object[] { new String('a', 33), Origin });
                 Add(new Object[] { new String('a', 30) + "\r\n", Origin });
                 Add(new Object[] { TestKey, "http://api.steampowered.com" });
                 Add(new Object[] { TestKey, Origin + ".invalid" });
@@ -298,7 +325,12 @@ namespace SteamWebApiLibTests
                 Add(new Object[] { @"{""response"":{""apps"":[null]}}" });
                 Add(new Object[] { @"{""response"":{""apps"":[{""appid"":10}]}}" });
                 Add(new Object[] { @"{""response"":{""apps"":[{""name"":""Game""}]}}" });
-                Add(new Object[] { @"{""response"":{""apps"":[],""have_more_results"":true,""last_appid"":10}}" });
+                Add(new Object[] { @"{""response"":{""apps"":[],""have_more_results"":true,""last_appid"":5}}" });
+                Add(new Object[] { @"{""error"":""Unavailable"",""response"":{" + apps + "}}" });
+                Add(new Object[] { @"{""response"":{""error"":""Unavailable""," + apps + "}}" });
+                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":4294967306,""name"":""Game""}]}}" });
+                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":10,""name"":7}]}}" });
+                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":10,""name"":new Date(5)}]}}" });
                 Add(new Object[] { @"{""response"":{""have_more_results"":true," + apps + "}}" });
                 Add(new Object[] { @"{""response"":{""last_appid"":5,""have_more_results"":true," + apps + "}}" });
                 Add(new Object[] { @"{""response"":{""last_appid"":4,""have_more_results"":true," + apps + "}}" });
