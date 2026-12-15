@@ -43,7 +43,7 @@
         Russian,
 
         /// <summary>
-        /// Simplified chinese language.
+        /// Simplified Chinese.
         /// </summary>
         Schinese,
 
@@ -52,7 +52,7 @@
         Swedish,
 
         /// <summary>
-        /// Tranditional chinese language.
+        /// Traditional Chinese.
         /// </summary>
         Tchinese,
 

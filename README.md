@@ -1,123 +1,93 @@
 # SteamWebApiLib
 
-[![nuget](https://img.shields.io/nuget/v/SteamWebApiLib.svg)](https://www.nuget.org/packages/SteamWebApiLib)
-[![License](https://img.shields.io/hexpm/l/plug.svg)](https://github.com/Vasar007/SteamWebApiLib/blob/master/LICENSE)
-[![AppVeyor branch](https://img.shields.io/appveyor/ci/Vasar007/SteamWebApiLib/master.svg)](https://ci.appveyor.com/project/Vasar007/steamwebapiLib)
-[![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib?ref=badge_shield)
+[![NuGet](https://img.shields.io/nuget/v/SteamWebApiLib.svg)][gallery]
+[![AppVeyor](https://img.shields.io/appveyor/ci/Vasar007/SteamWebApiLib/master.svg)][ci]
 
-SteamWepApiLib is a .NET wrapper for the Steam API. It provides a set of methods to retrieve various data from the Steam API. Library can interact with Steam Strorefront API and Steam Web API (each API provides a different set of data).
+SteamWebApiLib lets a .NET app look up Steam games, packages, news and
+reviews. You can fetch store details without an API key.
 
-Valve documents the [Steam Store catalog][catalog]. Some other methods rely
-on unofficial documentation and examples.
+## Look up a game
 
-## Installation
+This guide covers the source in this repository. [NuGet 1.1.0][nuget]
+predates the catalog and price fixes. To use those changes, clone this
+repository and reference the [library project][project] from an app
+that supports .NET Standard 2.0.
 
-Install [NuGet package](https://www.nuget.org/packages/SteamWebApiLib).
+For example, place a console project next to the repository. From the
+console project directory, run this command with the .NET SDK.
 
-## Usage examples
+```sh
+dotnet add reference ../SteamWebApiLib/SteamWebApiLib/SteamWebApiLib.csproj
+```
 
-`GetAppListAsync` now requires a [Steam Web API key][keys]. Set
-`SteamApiConfig.ApiKey` to the 32 hexadecimal digits of your key. Keep
-`SteamPoweredBaseUrl` at its default value of `https://api.steampowered.com`.
-The client sends the key only in the `x-webapi-key` header for the catalog.
-It refuses redirects for these requests. Keep the key out of source control.
+Replace the contents of `Program.cs` with this example. Run `dotnet run`
+to request a game from Steam and print its name.
 
-The client reads all pages of games, DLC, software, videos and hardware.
-If a page fails, the call throws an exception and returns no partial list.
-Without the `STEAM_WEB_API_KEY` environment variable, the example skips
-the catalog. The other methods work without a key.
-
-[catalog]: https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList
-[keys]: https://partner.steamgames.com/doc/webapi_overview/auth
-
-```cs
+```csharp
 using System;
 using System.Threading.Tasks;
 using SteamWebApiLib;
-using SteamWebApiLib.Models.AppDetails;
-using SteamWebApiLib.Models.BriefInfo;
-using SteamWebApiLib.Models.Featured;
-using SteamWebApiLib.Models.FeaturedCategories;
-using SteamWebApiLib.Models.PackageDetails;
 
-private static async Task Examples()
+internal static class Program
 {
-    var config = new SteamApiConfig
+    private static async Task Main()
     {
-        ApiKey = Environment.GetEnvironmentVariable("STEAM_WEB_API_KEY"),
-    };
-    using (var client = new SteamApiClient(config))
-    {
-        await ShowStoreExamples(client);
-
-        if (!string.IsNullOrWhiteSpace(config.ApiKey))
+        using (var client = new SteamApiClient())
         {
-            SteamAppBriefInfoList catalog = await client.GetAppListAsync();
-            Console.WriteLine($"Got {catalog.Apps.Length} items.");
+            var game = await client.GetSteamAppAsync(292030);
+            Console.WriteLine(game.Name);
         }
     }
 }
-
-private static async Task ShowStoreExamples(SteamApiClient steamApiClient)
-{
-    // Get details for SteamApp with ID 292030 (The Witcher 3: Wild Hunt).
-    SteamApp steamApp1 = await steamApiClient.GetSteamAppAsync(292030);
-    Console.WriteLine($"Got response for {steamApp1.Name}.");
-
-    // Get details for SteamApp with same ID for region US.
-    SteamApp steamApp2 = await steamApiClient.GetSteamAppAsync(292030, CountryCode.USA);
-    Console.WriteLine($"Got response for {steamApp2.Name}.");
-
-    // Get details for Package with ID 68179 (Don't Starve Together).
-    PackageInfo package1 = await steamApiClient.GetPackageInfoAsync(68179);
-    Console.WriteLine($"Got response for {package1.Name}.");
-
-    // Get details for Package with same ID for region JP.
-    PackageInfo package2 = await steamApiClient.GetPackageInfoAsync(68179, CountryCode.Japan);
-    Console.WriteLine($"Got response for {package2.Name}.");
-
-    // Get a list of featured games.
-    FeaturedApps featured1 = await steamApiClient.GetFeaturedAppsAsync();
-    Console.WriteLine($"Got {featured1.FeaturedWin.Length.ToString()} items for Windows.");
-
-    // Get a list of featured games for region DE.
-    FeaturedApps featured2 = await steamApiClient.GetFeaturedAppsAsync(CountryCode.Germany);
-    Console.WriteLine($"Got {featured2.FeaturedWin.Length.ToString()} items for Windows.");
-
-    // Get a list of featured games grouped by category.
-    FeaturedCategories featuredCategories1 = await steamApiClient.GetFeaturedCategoriesAsync();
-    Console.WriteLine($"Got {featuredCategories1.TopSellers.Items.Length.ToString()} top sellers items.");
-
-    // Get a list of featured games grouped by category for region US.
-    FeaturedCategories featuredCategories2 = await steamApiClient.GetFeaturedCategoriesAsync(CountryCode.USA);
-    Console.WriteLine($"Got {featuredCategories2.TopSellers.Items.Length.ToString()} top sellers items.");
-}
 ```
 
-## Dependencies
+Reuse the client for multiple calls. The [console sample][sample] shows
+how to select a country or request package details. A missing
+`PriceOverview` means that Steam supplied no price. A final price of
+zero is a valid amount.
 
-Target .NET Standard 2.0 and version of C# is 7.1. Project uses further dependencies:
+## Load the catalog
 
-- Newtonsoft.Json v12.0.2;
-- Polly v7.1.0.
+Only `GetAppListAsync` needs a [Steam Web API key][keys]. Set
+`SteamApiConfig.ApiKey` from a secret source. The console sample reads
+`STEAM_WEB_API_KEY`. If the variable is blank, it skips the catalog.
 
-You can install dependencies using NuGet package manager. Also all dependensies and this project have NuGet packages.
+Keep the default Web API address in [SteamApiConfig][config]. The
+[client] sends the key in a header only to the [Steam catalog][catalog]
+and refuses redirects. If any page fails, the call throws an exception
+without returning a partial list.
 
-## Additional info
+## Run the offline tests
 
-As a basis for project were taken [SteamStorefrontAPI](https://github.com/mmuffins/SteamStorefrontAPI) and [Narochno.Steam](https://github.com/Narochno/Narochno.Steam/).
+The [test project][tests] targets .NET Core 2.2. The tests use local
+responses and need no key. With a newer runtime, follow the
+[CI setup][ci-file] for runtime selection. Run this command at the
+repository root.
 
-## License information
+```sh
+dotnet test SteamWebApiLib.sln -c Release
+```
 
-This project is licensed under the terms of the [Apache License 2.0](LICENSE).
+## License and credits
 
+See the [Apache 2.0 license](LICENSE). The project draws on
+[SteamStorefrontAPI] and [Narochno.Steam]. See the [library project][project]
+for dependency versions. Newtonsoft.Json is © 2007 James Newton-King
+and uses the [MIT license][mit].
 
-[![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib.svg?type=large)](https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib?ref=badge_large)
+[![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib?ref=badge_shield)
 
-### Third party software and libraries used
-
-#### [Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json)
-
-Copyright © 2007 James Newton-King
-
-License: [MIT](https://github.com/JamesNK/Newtonsoft.Json/blob/master/LICENSE.md)
+[gallery]: https://www.nuget.org/packages/SteamWebApiLib
+[nuget]: https://www.nuget.org/packages/SteamWebApiLib/1.1.0
+[ci]: https://ci.appveyor.com/project/Vasar007/steamwebapilib
+[project]: SteamWebApiLib/SteamWebApiLib.csproj
+[client]: SteamWebApiLib/SteamApiClient.cs
+[config]: SteamWebApiLib/SteamApiConfig.cs
+[sample]: SteamWebApiLibConsoleApp/Program.cs
+[tests]: SteamWebApiLibTests/SteamWebApiLibTests.csproj
+[ci-file]: appveyor.yml
+[catalog]: https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList
+[keys]: https://partner.steamgames.com/doc/webapi_overview/auth
+[SteamStorefrontAPI]: https://github.com/mmuffins/SteamStorefrontAPI
+[Narochno.Steam]: https://github.com/Narochno/Narochno.Steam
+[mit]: https://github.com/JamesNK/Newtonsoft.Json/blob/master/LICENSE.md
