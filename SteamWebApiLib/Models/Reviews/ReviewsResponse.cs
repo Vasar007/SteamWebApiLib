@@ -5,6 +5,9 @@ namespace SteamWebApiLib.Models.Reviews
 {
     public class ReviewsResponse
     {
+        [JsonProperty("cursor")]
+        public string Cursor { get; set; }
+
         [JsonProperty("query_summary")]
         public ReviewQuerySummary QuerySummary { get; set; }
 

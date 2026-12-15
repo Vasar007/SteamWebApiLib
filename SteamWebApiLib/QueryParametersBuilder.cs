@@ -29,15 +29,9 @@ namespace SteamWebApiLib
         {
             if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(value)) return;
 
-            if (HasValue)
-            {
-                _stringBuilder.Append($"&{name}={value}");
-            }
-            else
-            {
-                HasValue = true;
-                _stringBuilder.Append($"?{name}={value}");
-            }
+            _stringBuilder.Append(HasValue ? '&' : '?');
+            _stringBuilder.Append(name).Append('=').Append(System.Uri.EscapeDataString(value));
+            HasValue = true;
         }
 
         #region Object Overridden Methods

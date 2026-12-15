@@ -13,15 +13,15 @@
         /// <summary>
         /// The Steam Storefront API URL.
         /// </summary>
-        public string SteamStoreBaseUrl { get; set; } = "http://store.steampowered.com";
+        public string SteamStoreBaseUrl { get; set; } = "https://store.steampowered.com";
 
         /// <summary>
-        /// The API key for the supplied user.
+        /// The Steam Web API key for catalog requests only.
         /// </summary>
         public string ApiKey { get; set; }
 
         /// <summary>
-        /// The number of times requests will be retried.
+        /// The number of retries for HTTP responses with a status of 500 or higher.
         /// </summary>
         public int RetryAttempts { get; set; } = 2;
 

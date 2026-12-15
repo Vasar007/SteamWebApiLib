@@ -12,6 +12,12 @@ namespace SteamWebApiLib.Models.Requests
 
         public int? StartOffset { get; set; }
 
+        /// <summary>
+        /// Use "*" for the first page, then pass the cursor from the previous page.
+        /// A cursor takes precedence over StartOffset.
+        /// </summary>
+        public string Cursor { get; set; }
+
         public ReviewType ReviewType { get; set; }
 
         public ReviewPurchaseType PurchaseType { get; set; }

@@ -24,10 +24,8 @@ using SteamWebApiLib.Models.Reviews;
 namespace SteamWebApiLib
 {
     /// <summary>
-    /// <para>Client which can make a requests to the Steam API.</para>
-    /// Client uses Retry Policy and will try to get response several times (you can specify 
-    /// attempts number in config). If no response was received or an error code was received, an 
-    /// exception will be thrown.
+    /// Sends requests to Steam and retries HTTP responses with a status of 500 or higher.
+    /// Transport errors and cancellation reach the caller without another attempt.
     /// </summary>
     public sealed class SteamApiClient : IDisposable
     {
@@ -217,42 +215,34 @@ namespace SteamWebApiLib
 
             var queryParameters = new QueryParametersBuilder();
             queryParameters.AppendParameter("json", "1");
-            queryParameters.AppendParameter("filter", request.Filter.ToString().ToLower());
+            queryParameters.AppendParameter("filter", request.Filter.ToString().ToLowerInvariant());
             queryParameters.AppendParameter("language", request.Language);
-            queryParameters.AppendParameter("review_type", request.ReviewType.ToString().ToLower());
-            queryParameters.AppendParameter(
-                "purchase_type", request.PurchaseType.ToString().ToLower()
-            );
+            queryParameters.AppendParameter("review_type", request.ReviewType.ToString().ToLowerInvariant());
+            var purchase = request.PurchaseType == ReviewPurchaseType.SteamPurchase ? "steam"
+                : request.PurchaseType == ReviewPurchaseType.NonSteamPurchase ? "non_steam_purchase" : "all";
+            queryParameters.AppendParameter("purchase_type", purchase);
             if (request.DayRange.HasValue)
             {
                 queryParameters.AppendParameter("day_range", request.DayRange.Value.ToString());
             }
-            if (request.StartOffset.HasValue)
+            if (!string.IsNullOrWhiteSpace(request.Cursor))
+            {
+                queryParameters.AppendParameter("cursor", request.Cursor);
+            }
+            else if (request.StartOffset.HasValue)
             {
                 queryParameters.AppendParameter(
                     "start_offset", request.StartOffset.Value.ToString()
                 );
             }
 
-            using (var response = await GetRetryPolicy().ExecuteAsync(
-                       () => _httpClient.GetAsync(_config.SteamStoreBaseUrl +
-                           $"/appreviews/{request.AppId}" + queryParameters.ToString(), token)))
+            var url = _config.SteamStoreBaseUrl + $"/appreviews/{request.AppId}" + queryParameters;
+            var data = await GetStoreResponseAsync(url, "success", token);
+            if (!(data["reviews"] is JArray))
             {
-                response.EnsureSuccessStatusCode();
-
-                var result = await response.Content.ReadAsStringAsync();
-
-                var jsonData = JToken.Parse(result);
-                if (jsonData["success"].ToString() != "1")
-                {
-                    throw new SteamApiBadRequestException(
-                        "Bad request status. Check if you specified rigth parameters."
-                    );
-                }
-
-
-                return jsonData.ToObject<ReviewsResponse>();
+                throw new SteamApiBadRequestException("Steam did not return a list of reviews.");
             }
+            return data.ToObject<ReviewsResponse>();
         }
 
         /// <summary>
@@ -267,6 +257,10 @@ namespace SteamWebApiLib
             var queryParameters = new QueryParametersBuilder();
             queryParameters.AppendParameter("format", "json");
             queryParameters.AppendParameter("appid", request.AppId.ToString());
+            if (request.MaxLength.HasValue)
+            {
+                queryParameters.AppendParameter("maxlength", request.MaxLength.Value.ToString(CultureInfo.InvariantCulture));
+            }
             if (request.EndDate.HasValue)
             {
                 queryParameters.AppendParameter(
@@ -278,19 +272,15 @@ namespace SteamWebApiLib
                 queryParameters.AppendParameter("count", request.Count.Value.ToString());
             }
 
-            using (var response = await GetRetryPolicy().ExecuteAsync(
-                       () => _httpClient.GetAsync(_config.SteamPoweredBaseUrl +
-                           "/ISteamNews/GetNewsForApp/v0002/" + queryParameters.ToString(), token)))
+            var url = _config.SteamPoweredBaseUrl + "/ISteamNews/GetNewsForApp/v0002/" + queryParameters;
+            var json = await GetStringAsync(url, token);
+            var payload = JObject.Parse(json)["appnews"] as JObject;
+            var news = payload?.ToObject<SteamAppNews>();
+            if (news?.AppId != request.AppId || news.NewsItems == null)
             {
-                response.EnsureSuccessStatusCode();
-
-                var result = await response.Content.ReadAsStringAsync();
-
-                // The actual payload is wrapped, drill down to the third level to get to it.
-                var jsonData = JToken.Parse(result).First.First;
-
-                return jsonData.ToObject<SteamAppNews>();
+                throw new SteamApiBadRequestException("Steam returned an invalid news response.");
             }
+            return news;
         }
 
         /// <summary>
@@ -347,28 +337,17 @@ namespace SteamWebApiLib
             }
             if (language != Language.Unknown)
             {
-                queryParameters.AppendParameter("l", language.ToString().ToLower());
+                queryParameters.AppendParameter("l", language.ToString().ToLowerInvariant());
             }
 
-            using (var response = await GetRetryPolicy().ExecuteAsync(
-                      () => _httpClient.GetAsync(_config.SteamStoreBaseUrl + "/api/appdetails" +
-                          queryParameters.ToString(), token)))
+            var url = _config.SteamStoreBaseUrl + "/api/appdetails" + queryParameters;
+            var json = await GetStringAsync(url, token);
+            var app = ReadDetails<SteamApp>(json, appId);
+            if (app.SteamAppId != appId)
             {
-                response.EnsureSuccessStatusCode();
-
-                var result = await response.Content.ReadAsStringAsync();
-
-                // The actual payload is wrapped, drill down to the third level to get to it.
-                var jsonData = JToken.Parse(result).First.First;
-                if (!bool.Parse(jsonData["success"].ToString()))
-                {
-                    throw new SteamApiBadRequestException(
-                        "Bad request status. Check if you specified right AppID."
-                    );
-                }
-
-                return jsonData["data"].ToObject<SteamApp>();
+                throw new SteamApiBadRequestException("Steam returned a different app ID.");
             }
+            return app;
         }
 
         /// <summary>
@@ -421,27 +400,12 @@ namespace SteamWebApiLib
             }
             if (language != Language.Unknown)
             {
-                queryParameters.AppendParameter("l", language.ToString().ToLower());
+                queryParameters.AppendParameter("l", language.ToString().ToLowerInvariant());
             }
 
-            using (var response = await GetRetryPolicy().ExecuteAsync(
-                      () => _httpClient.GetAsync(_config.SteamStoreBaseUrl + "/api/featured" +
-                          queryParameters.ToString(), token)))
-            {
-                response.EnsureSuccessStatusCode();
-
-                var result = await response.Content.ReadAsStringAsync();
-
-                var jsonData = JToken.Parse(result);
-                if (jsonData["status"].ToString() != "1")
-                {
-                    throw new SteamApiBadRequestException(
-                        "Bad request status. Check if you specified right parameters."
-                    );
-                }
-
-                return FeaturedApps.FromJson(result);
-            }
+            var url = _config.SteamStoreBaseUrl + "/api/featured" + queryParameters;
+            var data = await GetStoreResponseAsync(url, "status", token);
+            return data.ToObject<FeaturedApps>();
         }
 
         /// <summary>
@@ -495,27 +459,12 @@ namespace SteamWebApiLib
             }
             if (language != Language.Unknown)
             {
-                queryParameters.AppendParameter("l", language.ToString().ToLower());
+                queryParameters.AppendParameter("l", language.ToString().ToLowerInvariant());
             }
 
-            using (var response = await GetRetryPolicy().ExecuteAsync(
-                      () => _httpClient.GetAsync(_config.SteamStoreBaseUrl 
-                          + "/api/featuredcategories" + queryParameters.ToString(), token)))
-            {
-                response.EnsureSuccessStatusCode();
-
-                var result = await response.Content.ReadAsStringAsync();
-
-                var jsonData = JObject.Parse(result);
-                if (jsonData["status"].ToString() != "1")
-                {
-                    throw new SteamApiBadRequestException(
-                        "Bad request status. Check if you specified right parameters."
-                    );
-                }
-
-                return jsonData.ToObject<FeaturedCategories>();
-            }
+            var url = _config.SteamStoreBaseUrl + "/api/featuredcategories" + queryParameters;
+            var data = await GetStoreResponseAsync(url, "status", token);
+            return data.ToObject<FeaturedCategories>();
         }
 
         /// <summary>
@@ -574,30 +523,54 @@ namespace SteamWebApiLib
             }
             if (language != Language.Unknown)
             {
-                queryParameters.AppendParameter("l", language.ToString().ToLower());
+                queryParameters.AppendParameter("l", language.ToString().ToLowerInvariant());
             }
 
-            using (var response = await GetRetryPolicy().ExecuteAsync(
-                      () => _httpClient.GetAsync(_config.SteamStoreBaseUrl + "/api/packagedetails" +
-                          queryParameters.ToString(), token)))
+            var url = _config.SteamStoreBaseUrl + "/api/packagedetails" + queryParameters;
+            var json = await GetStringAsync(url, token);
+            var package = ReadDetails<PackageInfo>(json, packageId);
+            package.SteamPackageId = packageId;
+            return package;
+        }
+
+        private async Task<string> GetStringAsync(string url, CancellationToken token)
+        {
+            using (var response = await GetRetryPolicy().ExecuteAsync(ct => _httpClient.GetAsync(url, ct), token))
             {
                 response.EnsureSuccessStatusCode();
-
-                var result = await response.Content.ReadAsStringAsync();
-
-                // The actual payload is wrapped, drill down to the third level to get to it
-                var jsonData = JToken.Parse(result).First.First;
-                if (!bool.Parse(jsonData["success"].ToString()))
-                {
-                    throw new SteamApiBadRequestException(
-                        "Bad request status. Check if you specified right PackageID."
-                    );
-                }
-
-                var package = jsonData["data"].ToObject<PackageInfo>();
-                package.SteamPackageId = packageId;
-                return package;
+                return await response.Content.ReadAsStringAsync();
             }
+        }
+
+        private async Task<JObject> GetStoreResponseAsync(string url, string status, CancellationToken token)
+        {
+            var json = await GetStringAsync(url, token);
+            var data = JObject.Parse(json);
+            if (data[status]?.ToString() != "1")
+            {
+                throw new SteamApiBadRequestException("Steam did not return a successful response.");
+            }
+            return data;
+        }
+
+        private static T ReadDetails<T>(string json, int id) where T : class
+        {
+            var results = JsonConvert.DeserializeObject<Dictionary<string, StoreResult<T>>>(json);
+            if (results == null || !results.TryGetValue(id.ToString(CultureInfo.InvariantCulture), out var result) ||
+                result?.Success != true || result.Data == null)
+            {
+                throw new SteamApiBadRequestException("Steam did not return details for the requested ID.");
+            }
+            return result.Data;
+        }
+
+        private sealed class StoreResult<T>
+        {
+            [JsonProperty("success")]
+            public bool Success { get; set; }
+
+            [JsonProperty("data")]
+            public T Data { get; set; }
         }
 
         #region IDisposable Implementation
@@ -619,18 +592,17 @@ namespace SteamWebApiLib
         #endregion
 
         /// <summary>
-        /// Gets retry policy of client based on config.
+        /// The caller owns the final response. Dispose of each earlier response before the delay.
         /// </summary>
-        /// <returns>Created policy with specified in config parameters.</returns>
         private AsyncRetryPolicy<HttpResponseMessage> GetRetryPolicy()
         {
             return Policy.HandleResult<HttpResponseMessage>(
                 r => r.StatusCode >= HttpStatusCode.InternalServerError
             )
             .WaitAndRetryAsync(
-                _config.RetryAttempts, retryAttempt => TimeSpan.FromSeconds(
-                    Math.Pow(_config.RetryBackoffExponent, retryAttempt)
-                )
+                _config.RetryAttempts,
+                attempt => TimeSpan.FromSeconds(Math.Pow(_config.RetryBackoffExponent, attempt)),
+                (outcome, delay) => outcome.Result.Dispose()
             );
         }
     }
