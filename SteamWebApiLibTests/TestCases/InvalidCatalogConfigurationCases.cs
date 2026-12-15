@@ -13,7 +13,7 @@ namespace SteamWebApiLibTests.TestCases
             { "Short key", "short" },
             { "Key with nonhex digits", new String('z', 32) },
             { "Long key", new String('a', 33) },
-            { "Key with line break", new String('a', 30) + "\r\n" }
+            { "Key with line break", new String('a', 30) + "\r\n" },
         };
 
         private static readonly Dictionary<String, String> InvalidOrigins = new Dictionary<String, String>
@@ -21,7 +21,7 @@ namespace SteamWebApiLibTests.TestCases
             { "Plain HTTP", "http://api.steampowered.com" },
             { "Different host", StoreCatalogTests.Origin + ".invalid" },
             { "Different port", StoreCatalogTests.Origin + ":444" },
-            { "User in URL", "https://user@api.steampowered.com" }
+            { "User in URL", "https://user@api.steampowered.com" },
         };
 
         public InvalidCatalogConfigurationCases()
