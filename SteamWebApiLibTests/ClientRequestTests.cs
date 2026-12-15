@@ -41,16 +41,24 @@ namespace SteamWebApiLibTests
         public async Task GetReviewsAsync_EscapesLanguageWithoutLosingLaterFilters()
         {
             // Arrange.
-            const Int32 days = 14;
-            var url = ReviewsUrl + $"&language=english%23extra%26x%3D1&review_type=positive&purchase_type=all&day_range={days}";
+            var url = ReviewsUrl + "&language=english%23extra%26x%3D1&review_type=positive&purchase_type=all";
             var request = new GetReviewsRequest(AppId)
             {
                 Language = "english#extra&x=1",
                 ReviewType = ReviewType.Positive,
-                DayRange = days,
             };
 
             // Act & Assert.
+            await AssertRequestAsync(url, SteamResponses.Reviews, client => client.GetReviewsAsync(request));
+        }
+
+        [Fact]
+        public async Task GetReviewsAsync_SendsTheRequestedDayRange()
+        {
+            const Int32 days = 14;
+            var request = new GetReviewsRequest(AppId) { DayRange = days };
+            var url = ReviewsUrl + DefaultFilters + "&day_range=" + days;
+
             await AssertRequestAsync(url, SteamResponses.Reviews, client => client.GetReviewsAsync(request));
         }
 
