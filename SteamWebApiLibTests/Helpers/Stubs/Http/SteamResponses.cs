@@ -20,12 +20,13 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
         }}");
 
         public const Int64 NewsId = 123;
+        public const String NewsTitle = "New map";
 
         public static readonly String News = FormattableString.Invariant($@"{{
             ""appnews"": {{
                 ""appid"": $id,
                 ""newsitems"": [{{
-                    ""appid"": $id, ""gid"": ""{NewsId}"", ""title"": ""New map"",
+                    ""appid"": $id, ""gid"": ""{NewsId}"", ""title"": ""{NewsTitle}"",
                     ""url"": ""https://news.invalid/map"", ""author"": ""Studio"",
                     ""contents"": ""Explore the new map."", ""date"": 1600000000,
                     ""feedlabel"": ""Game updates"", ""feedname"": ""updates""

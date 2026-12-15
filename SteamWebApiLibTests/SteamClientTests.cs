@@ -96,6 +96,7 @@ namespace SteamWebApiLibTests
                 Assert.NotNull(newsItem.FeedLabel);
                 Assert.NotNull(newsItem.FeedName);
                 Assert.NotNull(newsItem.Title);
+                Assert.Equal(SteamResponses.NewsTitle, newsItem.Title);
                 Assert.NotNull(newsItem.Url);
             });
         }
