@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -198,7 +199,8 @@ namespace SteamWebApiLib
         {
             var queryParameters = new QueryParametersBuilder();
             queryParameters.AppendParameter("format", "json");
-            queryParameters.AppendParameter("appid", request.AppId.ToString());
+            var appId = request.AppId;
+            queryParameters.AppendParameter("appid", appId.ToString(CultureInfo.InvariantCulture));
             if (request.MaxLength.HasValue)
             {
                 queryParameters.AppendParameter("maxlength", request.MaxLength.Value.ToString(CultureInfo.InvariantCulture));
@@ -218,7 +220,7 @@ namespace SteamWebApiLib
             var json = await GetStringAsync(url, token);
             var payload = JObject.Parse(json)["appnews"] as JObject;
             var news = payload?.ToObject<SteamAppNews>();
-            if (news?.AppId != request.AppId || news.NewsItems == null)
+            if (news?.AppId != appId || news.NewsItems == null)
             {
                 throw new SteamApiBadRequestException("Steam returned an invalid news response.");
             }
@@ -347,7 +349,13 @@ namespace SteamWebApiLib
 
             var url = _config.SteamStoreBaseUrl + "/api/featured" + queryParameters;
             var data = await GetStoreResponseAsync(url, "status", token);
-            return data.ToObject<FeaturedApps>();
+            var apps = data.ToObject<FeaturedApps>();
+            if (apps.FeaturedWin == null && apps.FeaturedMac == null &&
+                apps.FeaturedLinux == null && apps.LargeCapsules == null)
+            {
+                throw new SteamApiBadRequestException("Steam did not return any featured app lists.");
+            }
+            return apps;
         }
 
         /// <summary>
@@ -406,7 +414,13 @@ namespace SteamWebApiLib
 
             var url = _config.SteamStoreBaseUrl + "/api/featuredcategories" + queryParameters;
             var data = await GetStoreResponseAsync(url, "status", token);
-            return data.ToObject<FeaturedCategories>();
+            var categories = data.ToObject<FeaturedCategories>();
+            if (categories.ComingSoon == null && categories.NewReleases == null && categories.TopSellers == null &&
+                categories.Specials == null && categories.Genres == null && categories.TrailerSlideshow == null)
+            {
+                throw new SteamApiBadRequestException("Steam did not return any featured categories.");
+            }
+            return categories;
         }
 
         /// <summary>
@@ -497,22 +511,33 @@ namespace SteamWebApiLib
 
         private static T ReadDetails<T>(string json, int id) where T : class
         {
-            var results = JsonConvert.DeserializeObject<Dictionary<string, StoreResult<T>>>(json);
-            if (results == null || !results.TryGetValue(id.ToString(CultureInfo.InvariantCulture), out var result) ||
-                result?.Success != true || result.Data == null)
+            const string invalid = "Steam did not return details for the requested ID.";
+            var key = id.ToString(CultureInfo.InvariantCulture);
+            using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None })
             {
-                throw new SteamApiBadRequestException("Steam did not return details for the requested ID.");
+                reader.Read();
+                T data = null;
+                var success = false;
+                foreach (var entry in JsonObjectFields.Read(reader, new HashSet<string>()))
+                {
+                    if (entry != key) continue;
+
+                    foreach (var field in JsonObjectFields.Read(reader, new HashSet<string>()))
+                    {
+                        if (field == "success")
+                        {
+                            success = reader.TokenType == JsonToken.Boolean && (bool)reader.Value;
+                            if (!success) throw new SteamApiBadRequestException(invalid);
+                        }
+                        else if (field == "data" && reader.TokenType == JsonToken.StartObject)
+                        {
+                            data = JsonSerializer.CreateDefault().Deserialize<T>(reader);
+                        }
+                    }
+                }
+                if (!success || data == null || reader.Read()) throw new SteamApiBadRequestException(invalid);
+                return data;
             }
-            return result.Data;
-        }
-
-        private sealed class StoreResult<T>
-        {
-            [JsonProperty("success")]
-            public bool Success { get; set; }
-
-            [JsonProperty("data")]
-            public T Data { get; set; }
         }
 
         #region IDisposable Implementation

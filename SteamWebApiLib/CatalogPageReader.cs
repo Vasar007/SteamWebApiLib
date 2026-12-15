@@ -32,7 +32,7 @@ namespace SteamWebApiLib
                 {
                     int? next = null;
                     reader.Read();
-                    foreach (var field in Fields(reader, new HashSet<string>()))
+                    foreach (var field in JsonObjectFields.Read(reader, new HashSet<string>()))
                     {
                         if (field == "error") throw new SteamApiBadRequestException(InvalidPage);
                         if (field == "response") next = ReadResponse(reader, apps, cursor, token);
@@ -53,7 +53,7 @@ namespace SteamWebApiLib
             var start = apps.Count;
             var more = false;
             var last = 0;
-            foreach (var field in Fields(reader, new HashSet<string>()))
+            foreach (var field in JsonObjectFields.Read(reader, new HashSet<string>()))
             {
                 switch (field)
                 {
@@ -64,7 +64,7 @@ namespace SteamWebApiLib
                         {
                             token.ThrowIfCancellationRequested();
                             var app = new SteamAppBriefInfo();
-                            foreach (var property in Fields(reader, names))
+                            foreach (var property in JsonObjectFields.Read(reader, names))
                             {
                                 if (property == "appid") app.AppId = ReadId(reader);
                                 if (property == "name" && reader.TokenType == JsonToken.String)
@@ -95,24 +95,6 @@ namespace SteamWebApiLib
                 throw new SteamApiBadRequestException(InvalidPage);
             }
             return more ? cursor : 0;
-        }
-
-        // Reuse the set for successive apps while rejecting duplicate fields within each object.
-        private static IEnumerable<string> Fields(JsonReader reader, HashSet<string> names)
-        {
-            if (reader.TokenType != JsonToken.StartObject) throw new SteamApiBadRequestException(InvalidPage);
-            names.Clear();
-            while (reader.Read() && reader.TokenType != JsonToken.EndObject)
-            {
-                var name = reader.Value as string;
-                if (reader.TokenType != JsonToken.PropertyName || !names.Add(name) || !reader.Read())
-                {
-                    throw new SteamApiBadRequestException(InvalidPage);
-                }
-                yield return name;
-                reader.Skip();
-            }
-            if (reader.TokenType != JsonToken.EndObject) throw new SteamApiBadRequestException(InvalidPage);
         }
 
         private static int ReadId(JsonReader reader)

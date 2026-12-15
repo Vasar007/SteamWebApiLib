@@ -25,7 +25,8 @@ namespace SteamWebApiLibTests
             // Arrange.
             const String body = @"{
                 ""7"":{""success"":true,""data"":{""steam_appid"":7,""name"":""Other""}},
-                ""$id"":{""success"":true,""data"":{""steam_appid"":$id,""name"":""Requested""}}
+                ""$id"":{""success"":true,""data"":{""steam_appid"":$id,""name"":""Requested""}},
+                ""meta"":2
             }";
             using (var client = CreateClient(body))
             {
@@ -92,6 +93,25 @@ namespace SteamWebApiLibTests
         #region GetAppNewsAsync Tests
 
         [Fact]
+        public async Task GetAppNewsAsync_ValidatesTheSubmittedAppId()
+        {
+            var request = new GetNewsRequest(RequestedId);
+            var handler = new StubHttpMessageHandler(message =>
+            {
+                request.AppId = 7;
+                return StubHttpMessageHandler.Json(SteamResponses.WithId(SteamResponses.News, RequestedId));
+            });
+
+            using (var client = new SteamApiClient(null, handler))
+            {
+                var news = await client.GetAppNewsAsync(request);
+
+                Assert.Equal(RequestedId, news.AppId);
+                Assert.Equal(1, handler.CallCount);
+            }
+        }
+
+        [Fact]
         public async Task GetAppNewsAsync_ReadsEmptyNewsAfterMetadata()
         {
             // Arrange.
@@ -136,6 +156,7 @@ namespace SteamWebApiLibTests
         {
             // Arrange, Act & Assert.
             await AssertBadReplyAsync("{}", client => client.GetFeaturedAppsAsync());
+            await AssertBadReplyAsync(@"{""status"":1}", client => client.GetFeaturedAppsAsync());
         }
 
         [Fact]
@@ -143,6 +164,7 @@ namespace SteamWebApiLibTests
         {
             // Arrange, Act & Assert.
             await AssertBadReplyAsync("{}", client => client.GetFeaturedCategoriesAsync());
+            await AssertBadReplyAsync(@"{""status"":1}", client => client.GetFeaturedCategoriesAsync());
         }
 
         #endregion
@@ -174,6 +196,8 @@ namespace SteamWebApiLibTests
                 Add(new Object[] { @"{""$id"":{""data"":{""steam_appid"":$id,""name"":""Requested""}}}" });
                 Add(new Object[] { @"{""$id"":{""success"":true}}" });
                 Add(new Object[] { @"{""$id"":{""success"":true,""data"":null}}" });
+                Add(new Object[] { @"{""$id"":{""success"":false,""data"":[]}}" });
+                Add(new Object[] { @"{""$id"":{""success"":2,""data"":{""steam_appid"":$id}}}" });
             }
         }
 
