@@ -11,69 +11,91 @@ using SteamWebApiLib;
 using SteamWebApiLib.Exceptions;
 using SteamWebApiLib.Models.Requests;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
+using SteamWebApiLibTests.TestCases;
 using Xunit;
 
 namespace SteamWebApiLibTests
 {
     public sealed class StoreCatalogTests
     {
-        private const String Origin = "https://api.steampowered.com";
+        internal const String Origin = "https://api.steampowered.com";
         internal const String CatalogUrl = Origin + "/IStoreService/GetAppList/v1/" +
             "?include_games=true&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
         internal const String TestKey = "0123456789abcdef0123456789ABCDEF";
-        private const String FirstPage = @"{""response"":{
-            ""apps"":[{""appid"":5,""name"":""Hardware""}],""have_more_results"":true,""last_appid"":5
-        }}";
+        internal const Int32 FirstAppId = 5;
+
+        private const String KeyHeader = "x-webapi-key";
+        private const String FirstAppName = "Hardware";
+        private const String AccentedName = "Café";
+        private static readonly String FirstPage = CreatePage(CreateApp(FirstAppId, FirstAppName), FirstAppId, more: true);
 
         public StoreCatalogTests()
         {
         }
 
+        #region Constructor Tests
+
+        [Fact]
+        public void Constructor_DefaultClient_DisablesCatalogRedirects()
+        {
+            // Arrange & Act.
+            using (var client = new SteamApiClient())
+            {
+                // Assert.
+                var handler = Assert.IsType<HttpClientHandler>(client.CatalogHandler);
+                Assert.False(handler.AllowAutoRedirect);
+            }
+        }
+
+        #endregion
+
         #region GetAppListAsync Tests
 
         [Fact]
-        public async Task GetAppListAsync_RetriesOnlyTheFailedPageAndStopsAtTheLastPage()
+        public async Task GetAppListAsync_MiddlePageUnavailable_RetriesOnlyThatPage()
         {
             // Arrange.
-            const String lastPage = @"{""response"":{
-                ""apps"":[{""appid"":30,""name"":""Movie""}],""have_more_results"":false,""last_appid"":30
-            }}";
-            var pages = new Queue<HttpResponseMessage>(new[]
+            const Int32 gameId = 10;
+            const Int32 dlcId = 20;
+            const Int32 movieId = 30;
+            const String game = "Game";
+            const String dlc = "DLC";
+            const String movie = "Movie";
+            var middleApps = CreateApp(gameId, game) + "," + CreateApp(dlcId, dlc);
+            var middlePage = CreatePage(middleApps, dlcId, more: true);
+            var lastPage = CreatePage(CreateApp(movieId, movie), movieId, more: false);
+            var middleUrl = CatalogUrl + "&last_appid=" + FirstAppId;
+            var lastUrl = CatalogUrl + "&last_appid=" + dlcId;
+            var responses = new Queue<HttpResponseMessage>(new[]
             {
                 StubHttpMessageHandler.Json(FirstPage),
                 new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
-                StubHttpMessageHandler.Json(@"{""response"":{
-                    ""apps"":[{""appid"":10,""name"":""Game""},{""appid"":20,""name"":""DLC""}],
-                    ""have_more_results"":true,""last_appid"":20
-                }}"),
+                StubHttpMessageHandler.Json(middlePage),
                 StubHttpMessageHandler.Json(lastPage),
             });
             var requests = new List<HttpRequestMessage>();
-            var handler = new StubHttpMessageHandler(request =>
-            {
-                requests.Add(request);
-                return pages.Dequeue();
-            });
+            var handler = CreateRecordingHandler(requests, responses.Dequeue);
 
             using (var client = CreateClient(handler, origin: Origin + ":443/", retries: 1))
             {
                 // Act.
-                var result = await client.GetAppListAsync();
+                var catalog = await client.GetAppListAsync();
 
                 // Assert.
-                Assert.Equal(new[] { 5, 10, 20, 30 }, result.Apps.Select(app => app.AppId));
-                Assert.Equal(new[] { "Hardware", "Game", "DLC", "Movie" }, result.Apps.Select(app => app.Name));
-                Assert.Equal(4, requests.Distinct().Count());
-                Assert.Empty(pages);
+                Assert.Equal(new[] { FirstAppId, gameId, dlcId, movieId }, catalog.Apps.Select(app => app.AppId));
+                Assert.Equal(new[] { FirstAppName, game, dlc, movie }, catalog.Apps.Select(app => app.Name));
+                Assert.Empty(responses);
+                Assert.Equal(4, requests.Count);
+                Assert.Equal(requests.Count, requests.Distinct().Count());
                 AssertCatalogRequest(requests[0], CatalogUrl);
-                AssertCatalogRequest(requests[1], CatalogUrl + "&last_appid=5");
-                AssertCatalogRequest(requests[2], CatalogUrl + "&last_appid=5");
-                AssertCatalogRequest(requests[3], CatalogUrl + "&last_appid=20");
+                AssertCatalogRequest(requests[1], middleUrl);
+                AssertCatalogRequest(requests[2], middleUrl);
+                AssertCatalogRequest(requests[3], lastUrl);
             }
         }
 
         [Fact]
-        public async Task GetAppListAsync_KeepsTheKeyOffNewsAndStoreRequests()
+        public async Task GetAppListAsync_FollowedByNewsAndStoreRequests_SendsKeyOnlyToCatalog()
         {
             // Arrange.
             const Int32 appId = 440;
@@ -83,19 +105,11 @@ namespace SteamWebApiLibTests
                 SteamResponses.FeaturedCategories,
             });
             var requests = new List<HttpRequestMessage>();
-            var catalog = new StubHttpMessageHandler(request =>
-            {
-                requests.Add(request);
-                return StubHttpMessageHandler.Json(SteamResponses.AppList);
-            });
-            var handler = new StubHttpMessageHandler(request =>
-            {
-                requests.Add(request);
-                return StubHttpMessageHandler.Json(bodies.Dequeue());
-            });
+            var catalog = CreateRecordingHandler(requests, () => StubHttpMessageHandler.Json(SteamResponses.AppList));
+            var other = CreateRecordingHandler(requests, () => StubHttpMessageHandler.Json(bodies.Dequeue()));
             var config = new SteamApiConfig { ApiKey = TestKey };
 
-            using (var client = new SteamApiClient(config, handler, catalog))
+            using (var client = new SteamApiClient(config, other, catalog))
             {
                 // Act.
                 await client.GetAppListAsync();
@@ -104,29 +118,29 @@ namespace SteamWebApiLibTests
 
                 // Assert.
                 Assert.Equal(1, catalog.CallCount);
-                Assert.Equal(2, handler.CallCount);
+                Assert.Equal(2, other.CallCount);
                 Assert.Equal(3, requests.Count);
-                Assert.All(requests.Skip(1), request =>
-                {
-                    Assert.False(request.Headers.Contains("x-webapi-key"));
-                    Assert.DoesNotContain(TestKey, request.RequestUri.AbsoluteUri);
-                });
                 AssertCatalogRequest(requests[0], CatalogUrl);
+                AssertNoKey(requests[1]);
+                AssertNoKey(requests[2]);
             }
         }
 
         [Theory]
-        [ClassData(typeof(InvalidConfigurations))]
-        public async Task GetAppListAsync_RejectsInvalidConfigurationBeforeSending(String key, String origin)
+        [ClassData(typeof(InvalidCatalogConfigurationCases))]
+        public async Task GetAppListAsync_InvalidConfiguration_FailsBeforeSending(String problem)
         {
             // Arrange.
+            var key = InvalidCatalogConfigurationCases.GetKey(problem);
+            var origin = InvalidCatalogConfigurationCases.GetOrigin(problem);
             var handler = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(SteamResponses.AppList));
             using (var client = CreateClient(handler, key, origin))
             {
                 // Act.
-                var error = await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetAppListAsync());
+                Func<Task> load = () => client.GetAppListAsync();
 
                 // Assert.
+                var error = await Assert.ThrowsAsync<InvalidOperationException>(load);
                 Assert.Equal(0, handler.CallCount);
                 if (!String.IsNullOrWhiteSpace(key))
                 {
@@ -136,51 +150,51 @@ namespace SteamWebApiLibTests
         }
 
         [Theory]
-        [ClassData(typeof(InvalidPages))]
-        public async Task GetAppListAsync_RejectsInvalidSecondPage(String body)
+        [ClassData(typeof(InvalidCatalogPageCases))]
+        public async Task GetAppListAsync_InvalidSecondPage_RejectsTheCatalog(String problem)
         {
             // Arrange.
-            var pages = new Queue<String>(new[] { FirstPage, body });
-            var handler = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(pages.Dequeue()));
+            var body = InvalidCatalogPageCases.GetBody(problem);
+            var handler = CreateTwoPageHandler(StubHttpMessageHandler.Json(body));
             using (var client = CreateClient(handler))
             {
                 // Act.
-                var error = await Assert.ThrowsAsync<SteamApiBadRequestException>(() => client.GetAppListAsync());
+                Func<Task> load = () => client.GetAppListAsync();
 
                 // Assert.
+                var error = await Assert.ThrowsAsync<SteamApiBadRequestException>(load);
                 Assert.Equal(2, handler.CallCount);
                 Assert.DoesNotContain(TestKey, error.ToString());
             }
         }
 
         [Fact]
-        public async Task GetAppListAsync_UsesTheDeclaredEncodingForNames()
+        public async Task GetAppListAsync_DeclaredUtf16_DecodesAccentedName()
         {
-            const String name = "Café";
-            const String body = @"{""response"":{""apps"":[{""appid"":42,""name"":""" + name + @"""}]}}";
+            // Arrange.
+            var body = CreateAppList(CreateApp(42, AccentedName));
             var handler = new StubHttpMessageHandler(request => new HttpResponseMessage
             {
                 Content = new StringContent(body, Encoding.Unicode, "application/json"),
             });
             using (var client = CreateClient(handler))
             {
+                // Act.
                 var catalog = await client.GetAppListAsync();
 
-                Assert.Equal(name, Assert.Single(catalog.Apps).Name);
+                // Assert.
+                Assert.Equal(AccentedName, Assert.Single(catalog.Apps).Name);
                 Assert.Equal(1, handler.CallCount);
             }
         }
 
         [Theory]
-        [ClassData(typeof(Utf8Headers))]
-        public async Task GetAppListAsync_PreservesUtf8AndDateLikeNames(String contentType)
+        [ClassData(typeof(CatalogUtf8HeaderCases))]
+        public async Task GetAppListAsync_Utf8Body_PreservesAccentedAndDateLikeNames(String contentType)
         {
-            const String first = "Café";
-            const String second = "2020-01-01T00:00:00Z";
-            const String body = @"{""response"":{""apps"":[
-                {""appid"":1,""name"":""" + first + @"""},
-                {""appid"":2,""name"":""" + second + @"""}
-            ]}}";
+            // Arrange.
+            const String dateLikeName = "2020-01-01T00:00:00Z";
+            var body = CreateAppList(CreateApp(1, AccentedName) + "," + CreateApp(2, dateLikeName));
             var handler = new StubHttpMessageHandler(request =>
             {
                 var content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
@@ -189,41 +203,35 @@ namespace SteamWebApiLibTests
             });
             using (var client = CreateClient(handler))
             {
+                // Act.
                 var catalog = await client.GetAppListAsync();
 
-                Assert.Equal(new[] { first, second }, catalog.Apps.Select(app => app.Name));
+                // Assert.
+                Assert.Equal(new[] { AccentedName, dateLikeName }, catalog.Apps.Select(app => app.Name));
                 Assert.Equal(1, handler.CallCount);
             }
         }
 
         [Fact]
-        public async Task GetAppListAsync_RejectsPartialContentEvenWithValidJson()
+        public async Task GetAppListAsync_PartialSecondPage_RejectsValidJson()
         {
             // Arrange.
             var partial = StubHttpMessageHandler.Json(SteamResponses.AppList);
             partial.StatusCode = HttpStatusCode.PartialContent;
-            var pages = new Queue<HttpResponseMessage>(new[] { StubHttpMessageHandler.Json(FirstPage), partial });
-            var handler = new StubHttpMessageHandler(request => pages.Dequeue());
+            var handler = CreateTwoPageHandler(partial);
             using (var client = CreateClient(handler))
             {
-                // Act & Assert.
-                await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAppListAsync());
+                // Act.
+                Func<Task> load = () => client.GetAppListAsync();
+
+                // Assert.
+                await Assert.ThrowsAsync<HttpRequestException>(load);
                 Assert.Equal(2, handler.CallCount);
             }
         }
 
         [Fact]
-        public void CatalogTransportDoesNotForwardTheKeyOnRedirect()
-        {
-            using (var client = new SteamApiClient())
-            {
-                var handler = Assert.IsType<HttpClientHandler>(client.CatalogHandler);
-                Assert.False(handler.AllowAutoRedirect);
-            }
-        }
-
-        [Fact]
-        public async Task GetAppListAsync_RejectsARedirectOnTheSecondPage()
+        public async Task GetAppListAsync_SecondPageRedirect_FailsWithoutExposingKey()
         {
             // Arrange.
             var redirect = new HttpResponseMessage(HttpStatusCode.Redirect)
@@ -231,21 +239,21 @@ namespace SteamWebApiLibTests
                 Headers = { Location = new Uri("https://other.invalid/") },
                 ReasonPhrase = TestKey,
             };
-            var pages = new Queue<HttpResponseMessage>(new[] { StubHttpMessageHandler.Json(FirstPage), redirect });
-            var handler = new StubHttpMessageHandler(request => pages.Dequeue());
+            var handler = CreateTwoPageHandler(redirect);
             using (var client = CreateClient(handler))
             {
                 // Act.
-                var error = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAppListAsync());
+                Func<Task> load = () => client.GetAppListAsync();
 
                 // Assert.
+                var error = await Assert.ThrowsAsync<HttpRequestException>(load);
                 Assert.Equal(2, handler.CallCount);
                 Assert.DoesNotContain(TestKey, error.ToString());
             }
         }
 
         [Fact]
-        public async Task GetAppListAsync_CancellationStopsBeforeTheNextPage()
+        public async Task GetAppListAsync_CanceledDuringFirstRequest_StopsBeforeNextPage()
         {
             // Arrange.
             using (var source = new CancellationTokenSource())
@@ -258,8 +266,11 @@ namespace SteamWebApiLibTests
 
                 using (var client = CreateClient(handler))
                 {
-                    // Act & Assert.
-                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAppListAsync(source.Token));
+                    // Act.
+                    Func<Task> load = () => client.GetAppListAsync(source.Token);
+
+                    // Assert.
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(load);
                     Assert.Equal(1, handler.CallCount);
                 }
             }
@@ -270,7 +281,7 @@ namespace SteamWebApiLibTests
         #region Dispose Tests
 
         [Fact]
-        public async Task Dispose_StopsBothCatalogAndStoreRequests()
+        public async Task Dispose_CalledTwice_StopsCatalogAndStoreRequests()
         {
             // Arrange.
             var handler = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(SteamResponses.AppList));
@@ -311,70 +322,53 @@ namespace SteamWebApiLibTests
             return new SteamApiClient(config, handler);
         }
 
+        private static String CreateApp(Int32 id, String name)
+        {
+            return $@"{{""appid"":{id},""name"":""{name}""}}";
+        }
+
+        private static String CreateAppList(String apps)
+        {
+            return @"{""response"":{""apps"":[" + apps + "]}}";
+        }
+
+        private static String CreatePage(String apps, Int32 lastAppId, Boolean more)
+        {
+            var flag = more ? "true" : "false";
+            return @"{""response"":{""apps"":[" + apps + @"],""have_more_results"":" + flag +
+                @",""last_appid"":" + lastAppId + "}}";
+        }
+
+        private static StubHttpMessageHandler CreateTwoPageHandler(HttpResponseMessage secondPage)
+        {
+            var pages = new Queue<HttpResponseMessage>(new[] { StubHttpMessageHandler.Json(FirstPage), secondPage });
+            return new StubHttpMessageHandler(request => pages.Dequeue());
+        }
+
+        private static StubHttpMessageHandler CreateRecordingHandler(
+            List<HttpRequestMessage> requests,
+            Func<HttpResponseMessage> respond
+        )
+        {
+            return new StubHttpMessageHandler(request =>
+            {
+                requests.Add(request);
+                return respond();
+            });
+        }
+
         private static void AssertCatalogRequest(HttpRequestMessage request, String url)
         {
             StubHttpMessageHandler.AssertUrl(url, request);
-            Assert.Equal(TestKey, Assert.Single(request.Headers.GetValues("x-webapi-key")));
+            Assert.Equal(TestKey, Assert.Single(request.Headers.GetValues(KeyHeader)));
+        }
+
+        private static void AssertNoKey(HttpRequestMessage request)
+        {
+            Assert.False(request.Headers.Contains(KeyHeader));
+            Assert.DoesNotContain(TestKey, request.RequestUri.AbsoluteUri);
         }
 
         #endregion
-
-        public sealed class Utf8Headers : List<Object[]>
-        {
-            public Utf8Headers()
-            {
-                Add(new Object[] { "application/json" });
-                Add(new Object[] { "application/json; charset=\"utf-8\"" });
-            }
-        }
-
-        public sealed class InvalidConfigurations : List<Object[]>
-        {
-            public InvalidConfigurations()
-            {
-                Add(new Object[] { null, Origin });
-                Add(new Object[] { "", Origin });
-                Add(new Object[] { " ", Origin });
-                Add(new Object[] { "short", Origin });
-                Add(new Object[] { new String('z', 32), Origin });
-                Add(new Object[] { new String('a', 33), Origin });
-                Add(new Object[] { new String('a', 30) + "\r\n", Origin });
-                Add(new Object[] { TestKey, "http://api.steampowered.com" });
-                Add(new Object[] { TestKey, Origin + ".invalid" });
-                Add(new Object[] { TestKey, Origin + ":444" });
-                Add(new Object[] { TestKey, "https://user@api.steampowered.com" });
-            }
-        }
-
-        public sealed class InvalidPages : List<Object[]>
-        {
-            public InvalidPages()
-            {
-                const String apps = @"""apps"":[{""appid"":10,""name"":""Game""}]";
-                Add(new Object[] { @"{""error"":""Unavailable""}" });
-                Add(new Object[] { @"{""error"":""Unavailable"",""response"":{" + apps + "}}" });
-                Add(new Object[] { @"{""response"":{""error"":""Unavailable""," + apps + "}}" });
-                Add(new Object[] { @"{""response"":{""last_appid"":-1," + apps + "}}" });
-                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":""10"",""name"":""Game""}]}}" });
-                // An unchecked Int32 cast turns this ID into the valid next ID 10.
-                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":4294967306,""name"":""Game""}]}}" });
-                Add(new Object[] { @"{""response"":{}}" });
-                Add(new Object[] { @"{""response"":{""apps"":[]," + apps + @"}}" });
-                Add(new Object[] { @"{""response"":{" + apps + @"}} {}" });
-                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":5,""name"":""Repeated""}]}}" });
-                Add(new Object[] { @"{""response"":{""apps"":[null]}}" });
-                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":10}]}}" });
-                Add(new Object[] { @"{""response"":{""apps"":[{""name"":""Game""}]}}" });
-                Add(new Object[] { @"{""response"":{""apps"":[],""have_more_results"":true,""last_appid"":5}}" });
-                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":10,""name"":7}]}}" });
-                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":10,""name"":new Date(5)}]}}" });
-                Add(new Object[] { @"{""response"":{""have_more_results"":true," + apps + "}}" });
-                Add(new Object[] { @"{""response"":{""last_appid"":5,""have_more_results"":true," + apps + "}}" });
-                Add(new Object[] { @"{""response"":{""last_appid"":4,""have_more_results"":true," + apps + "}}" });
-                Add(new Object[] { @"{""response"":{""last_appid"":11,""have_more_results"":true," + apps + "}}" });
-                Add(new Object[] { @"{""response"":{""have_more_results"":""false""," + apps + "}}" });
-                Add(new Object[] { @"{""response"":{""" + TestKey + @""":" });
-            }
-        }
     }
 }
