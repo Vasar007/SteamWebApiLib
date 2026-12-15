@@ -239,8 +239,7 @@ namespace SteamWebApiLibTests
             // Arrange.
             const CountryCode country = CountryCode.Unknown;
             const Language language = Language.Italian;
-            var recorder = new StoreQueryRecorder();
-            using (var fixture = recorder.ForAppAndStorePages(AppId))
+            using (var fixture = RequestClients.StorePages(AppId, out var queries))
             using (new CultureScope("tr-TR"))
             {
                 // Act.
@@ -251,8 +250,8 @@ namespace SteamWebApiLibTests
 
                 // Assert.
                 Assert.Equal(4, fixture.CallCount);
-                Assert.Equal(4, recorder.Queries.Count);
-                Assert.All(recorder.Queries, query => Assert.Contains("l=italian", query.Split('&')));
+                Assert.Equal(4, queries.Count);
+                Assert.All(queries, query => Assert.Contains("l=italian", query.Split('&')));
             }
         }
 
