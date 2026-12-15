@@ -161,6 +161,15 @@ namespace SteamWebApiLibTests
         }
 
         [Fact]
+        public void CatalogTransportDoesNotForwardTheKeyOnRedirect()
+        {
+            using (var handler = SteamApiClient.CreateCatalogHandler())
+            {
+                Assert.False(handler.AllowAutoRedirect);
+            }
+        }
+
+        [Fact]
         public async Task GetAppListAsync_RejectsARedirectOnTheSecondPage()
         {
             // Arrange.

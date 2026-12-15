@@ -57,8 +57,14 @@ namespace SteamWebApiLib
         /// </summary>
         /// <param name="config">Client configuration.</param>
         public SteamApiClient(SteamApiConfig config = null)
-            : this(config, new HttpClientHandler(), new HttpClientHandler { AllowAutoRedirect = false })
+            : this(config, new HttpClientHandler(), CreateCatalogHandler())
         {
+        }
+
+        internal static HttpClientHandler CreateCatalogHandler()
+        {
+            // A redirect must never forward the catalog key to another host.
+            return new HttpClientHandler { AllowAutoRedirect = false };
         }
 
         internal SteamApiClient(SteamApiConfig config, HttpMessageHandler handler)
