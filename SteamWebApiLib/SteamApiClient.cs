@@ -1,13 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Polly;
 using Polly.Retry;
@@ -55,8 +53,14 @@ namespace SteamWebApiLib
         /// </summary>
         /// <param name="config">Client configuration.</param>
         public SteamApiClient(SteamApiConfig config = null)
-            : this(config, new HttpClientHandler(), new HttpClientHandler { AllowAutoRedirect = false })
+            : this(config, new HttpClientHandler(), CreateCatalogHandler())
         {
+        }
+
+        internal static HttpClientHandler CreateCatalogHandler()
+        {
+            // A redirect must never forward the catalog key to another host.
+            return new HttpClientHandler { AllowAutoRedirect = false };
         }
 
         internal SteamApiClient(SteamApiConfig config, HttpMessageHandler handler)
@@ -114,8 +118,10 @@ namespace SteamWebApiLib
                         throw new HttpRequestException($"The Steam catalog returned HTTP {(int)response.StatusCode}.");
                     }
 
-                    var body = await response.Content.ReadAsStringAsync();
-                    cursor = ReadCatalogPage(body, apps, cursor);
+                    using (var stream = await response.Content.ReadAsStreamAsync())
+                    {
+                        cursor = CatalogPageReader.Read(stream, apps, cursor, token);
+                    }
                 }
                 token.ThrowIfCancellationRequested();
             }
@@ -131,75 +137,6 @@ namespace SteamWebApiLib
                 request.Headers.Add("x-webapi-key", key);
                 return await _catalogClient.SendAsync(request, token);
             }
-        }
-
-        private static int ReadCatalogPage(string body, List<SteamAppBriefInfo> apps, int cursor)
-        {
-            const string invalidPage = "Steam returned an incomplete catalog page.";
-            JObject root;
-            try
-            {
-                using (var reader = new JsonTextReader(new StringReader(body)))
-                {
-                    reader.DateParseHandling = DateParseHandling.None;
-                    var settings = new JsonLoadSettings
-                    {
-                        DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error,
-                    };
-                    root = JObject.Load(reader, settings);
-                    if (reader.Read())
-                    {
-                        throw new SteamApiBadRequestException(invalidPage);
-                    }
-                }
-            }
-            catch (JsonException)
-            {
-                throw new SteamApiBadRequestException(invalidPage);
-            }
-
-            var page = root["response"] as JObject;
-            var items = page?["apps"] as JArray;
-            var more = page?["have_more_results"];
-            if (root["error"] != null || page?["error"] != null || items == null ||
-                items.Count == 0 || (more != null && more.Type != JTokenType.Boolean))
-            {
-                throw new SteamApiBadRequestException(invalidPage);
-            }
-
-            foreach (var item in items)
-            {
-                var app = item as JObject;
-                var appId = ReadAppId(app?["appid"]);
-                var name = app?["name"];
-                if (appId <= cursor || name?.Type != JTokenType.String)
-                {
-                    throw new SteamApiBadRequestException(invalidPage);
-                }
-                apps.Add(new SteamAppBriefInfo { AppId = appId, Name = (string)name });
-                cursor = appId;
-            }
-
-            if (more == null || !(bool)more)
-            {
-                return 0;
-            }
-
-            if (ReadAppId(page["last_appid"]) != cursor)
-            {
-                throw new SteamApiBadRequestException("Steam returned an invalid catalog cursor.");
-            }
-            return cursor;
-        }
-
-        private static int ReadAppId(JToken value)
-        {
-            if (value?.Type == JTokenType.Integer && value is JValue number &&
-                number.Value is long id && id > 0 && id <= int.MaxValue)
-            {
-                return (int)id;
-            }
-            throw new SteamApiBadRequestException("Steam returned an invalid catalog app ID.");
         }
 
         /// <summary>
