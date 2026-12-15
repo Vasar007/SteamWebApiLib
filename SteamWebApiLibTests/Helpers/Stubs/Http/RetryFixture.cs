@@ -89,8 +89,16 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
 
         public void Dispose()
         {
-            Client.Dispose();
-            Caller.Dispose();
+            // A failed assertion can leave a retry delay in progress.
+            try
+            {
+                Caller.Cancel();
+            }
+            finally
+            {
+                Client.Dispose();
+                Caller.Dispose();
+            }
         }
 
         private HttpResponseMessage Reply(HttpStatusCode status)
