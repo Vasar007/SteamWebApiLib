@@ -1,12 +1,11 @@
 using System;
-using System.Globalization;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using SteamWebApiLib;
 using SteamWebApiLib.Models.AppDetails;
 using SteamWebApiLib.Models.Common;
 using SteamWebApiLib.Models.Featured;
+using SteamWebApiLibTests.Helpers;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
 using SteamWebApiLibTests.TestCases;
 using Xunit;
@@ -30,30 +29,19 @@ namespace SteamWebApiLibTests
         {
             // Arrange.
             const Int32 appId = 42;
-            const String store = "https://store.invalid";
-            var url = $"{store}/api/appdetails?appids={appId}";
-            var body = CreateAppResponse(appId);
-            var handler = new StubHttpMessageHandler(url, body);
-            var config = new SteamApiConfig { SteamStoreBaseUrl = store };
-            var previous = CultureInfo.CurrentCulture;
-            try
+            var url = $"{SteamClientFixture.StoreUrl}/api/appdetails?appids={appId}";
+            var body = PriceSamples.AppResponse(appId, InitialCents, FinalCents, individualCents: 9);
+            using (var fixture = SteamClientFixture.ForResponse(url, body))
+            using (new CultureScope(culture))
             {
-                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
-                using (var client = new SteamApiClient(config, handler))
-                {
-                    // Act.
-                    var app = await client.GetSteamAppAsync(appId);
+                // Act.
+                var app = await fixture.Client.GetSteamAppAsync(appId);
 
-                    // Assert.
-                    Assert.Equal(1, handler.CallCount);
-                    Assert.Equal(InitialPrice, app.PriceOverview.Initial);
-                    Assert.Equal(FinalPrice, app.PriceOverview.Final);
-                    Assert.Equal(0.09, app.PriceOverview.Individual);
-                }
-            }
-            finally
-            {
-                CultureInfo.CurrentCulture = previous;
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+                Assert.Equal(InitialPrice, app.PriceOverview.Initial);
+                Assert.Equal(FinalPrice, app.PriceOverview.Final);
+                Assert.Equal(0.09, app.PriceOverview.Individual);
             }
         }
 
@@ -110,8 +98,8 @@ namespace SteamWebApiLibTests
         {
             // Arrange.
             const Int32 freePrice = 0;
-            var app = SteamApp.FromJson(CreateAppJson(freePrice));
-            var settings = new JsonSerializerSettings { DefaultValueHandling = DefaultValueHandling.Ignore };
+            var app = SteamApp.FromJson(PriceSamples.AppJson(InitialCents, freePrice));
+            var settings = PriceSamples.SerializationSettings(DefaultValueHandling.Ignore);
 
             // Act.
             var saved = JsonConvert.SerializeObject(app, settings);
@@ -153,7 +141,7 @@ namespace SteamWebApiLibTests
         public void SerializeObject_AppWithDiscount_WritesIntegerCentsAndRestoresPrices()
         {
             // Arrange.
-            var app = SteamApp.FromJson(CreateAppJson(FinalCents));
+            var app = SteamApp.FromJson(PriceSamples.AppJson(InitialCents, FinalCents));
 
             // Act.
             var saved = JsonConvert.SerializeObject(app);
@@ -169,32 +157,5 @@ namespace SteamWebApiLibTests
             Assert.Equal(InitialPrice, restored.PriceOverview.Initial);
             Assert.Equal(FinalPrice, restored.PriceOverview.Final);
         }
-
-        #region Helper Methods
-
-        private static String CreateAppResponse(Int32 appId)
-        {
-            var data = new
-            {
-                steam_appid = appId,
-                price_overview = new { initial = InitialCents, final = FinalCents, individual = 9 },
-            };
-            var response = new JObject
-            {
-                [appId.ToString(CultureInfo.InvariantCulture)] = JObject.FromObject(new { success = true, data }),
-            };
-
-            return response.ToString(Formatting.None);
-        }
-
-        private static String CreateAppJson(Int32 finalCents)
-        {
-            return JsonConvert.SerializeObject(new
-            {
-                price_overview = new { initial = InitialCents, final = finalCents },
-            });
-        }
-
-        #endregion
     }
 }
