@@ -12,7 +12,7 @@ namespace SteamWebApiLib
     {
         private const string InvalidPage = "Steam returned an incomplete catalog page.";
 
-        internal static int Read(Stream stream, string charset, List<SteamAppBriefInfo> apps, int cursor,
+        internal static int Read(Stream stream, string? charset, List<SteamAppBriefInfo> apps, int cursor,
             CancellationToken token)
         {
             Encoding encoding;
@@ -69,7 +69,7 @@ namespace SteamWebApiLib
                                 if (property == "appid") app.AppId = ReadId(reader);
                                 if (property == "name" && reader.TokenType == JsonToken.String)
                                 {
-                                    app.Name = (string)reader.Value;
+                                    app.Name = reader.Value as string;
                                 }
                             }
                             if (app.AppId <= cursor || app.Name == null) throw new SteamApiBadRequestException(InvalidPage);
@@ -79,8 +79,11 @@ namespace SteamWebApiLib
                         if (reader.TokenType != JsonToken.EndArray) throw new SteamApiBadRequestException(InvalidPage);
                         break;
                     case "have_more_results":
-                        if (reader.TokenType != JsonToken.Boolean) throw new SteamApiBadRequestException(InvalidPage);
-                        more = (bool)reader.Value;
+                        if (reader.TokenType != JsonToken.Boolean || reader.Value is not bool hasMore)
+                        {
+                            throw new SteamApiBadRequestException(InvalidPage);
+                        }
+                        more = hasMore;
                         break;
                     case "last_appid":
                         last = ReadId(reader);

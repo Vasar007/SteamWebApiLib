@@ -49,7 +49,9 @@ namespace SteamWebApiLibTests
 
                 // Assert.
                 Assert.Equal(2, fixture.CallCount);
-                Assert.Equal(SteamResponses.FirstWindowsAppId, result.FeaturedWin[0].Id);
+                Assert.NotNull(result.FeaturedWin);
+                Assert.NotEmpty(result.FeaturedWin);
+                Assert.Equal(SteamResponses.FirstWindowsAppId, result.FeaturedWin[0]?.Id);
                 AssertResponsesDisposed(fixture);
             }
         }

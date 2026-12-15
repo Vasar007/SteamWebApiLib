@@ -159,6 +159,7 @@ namespace SteamWebApiLibTests
                 // Assert.
                 Assert.Equal(RequestedId, news.AppId);
                 Assert.Equal(1, fixture.CallCount);
+                Assert.NotNull(news.NewsItems);
                 Assert.Empty(news.NewsItems);
             }
         }

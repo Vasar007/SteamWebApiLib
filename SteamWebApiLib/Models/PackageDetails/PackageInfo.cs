@@ -6,43 +6,82 @@ using SteamWebApiLib.Models.Common;
 
 namespace SteamWebApiLib.Models.PackageDetails
 {
-    public  class PackageInfo
+    /// <summary>
+    /// Steam Store package details and purchase options.
+    /// </summary>
+    public class PackageInfo
     {
+        /// <summary>
+        /// The display name of the package.
+        /// </summary>
         [JsonProperty("name")]
-        public string Name { get; set; }
+        public string? Name { get; set; }
 
+        /// <summary>
+        /// The package ID from the request.
+        /// </summary>
         public int SteamPackageId { get; set; }
 
+        /// <summary>
+        /// The text shown with the purchase option.
+        /// </summary>
         [JsonProperty("purchase_text")]
-        public string PurchaseText { get; set; }
+        public string? PurchaseText { get; set; }
 
+        /// <summary>
+        /// The main package image URL.
+        /// </summary>
         [JsonProperty("page_image")]
-        public string PageImage { get; set; }
+        public string? PageImage { get; set; }
 
+        /// <summary>
+        /// The URL of the small package logo.
+        /// </summary>
         [JsonProperty("small_logo")]
-        public string SmallLogo { get; set; }
+        public string? SmallLogo { get; set; }
 
+        /// <summary>
+        /// Apps included in this package.
+        /// </summary>
         [JsonProperty("apps")]
-        public PackageApp[] Apps { get; set; }
+        public PackageApp[]? Apps { get; set; }
 
+        /// <summary>
+        /// The regional package price.
+        /// </summary>
         [JsonProperty("price")]
-        public PriceOverview Price { get; set; }
+        public PriceOverview? Price { get; set; }
 
+        /// <summary>
+        /// The platforms listed on the store page.
+        /// </summary>
         [JsonProperty("platforms")]
-        public Platforms Platforms { get; set; }
+        public Platforms? Platforms { get; set; }
 
+        /// <summary>
+        /// The controller support for this package.
+        /// </summary>
         [JsonProperty("controller")]
-        public FullGamepadSupport Controller { get; set; }
+        public FullGamepadSupport? Controller { get; set; }
 
+        /// <summary>
+        /// The release status and date text.
+        /// </summary>
         [JsonProperty("release_date")]
-        public ReleaseDate ReleaseDate { get; set; }
+        public ReleaseDate? ReleaseDate { get; set; }
 
 
+        /// <summary>
+        /// Creates a new instance of <see cref="PackageInfo"/>.
+        /// </summary>
         public PackageInfo()
         {
         }
 
-        public static SteamApp FromJson(string json)
+        /// <summary>
+        /// Reads a Steam app from JSON. For package details use the client's GetPackageInfoAsync method.
+        /// </summary>
+        public static SteamApp? FromJson(string json)
         {
             var serializerSettings = new JsonSerializerSettings
             {
@@ -58,7 +97,8 @@ namespace SteamWebApiLib.Models.PackageDetails
 
         #region Object Overridden Methods
 
-        public override string ToString() => Name;
+        /// <inheritdoc/>
+        public override string? ToString() => Name;
 
         #endregion
     }

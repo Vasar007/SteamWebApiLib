@@ -278,7 +278,7 @@ namespace SteamWebApiLibTests
 
         #region Helper Methods
 
-        private static void AssertCatalogApp(SteamAppBriefInfo app, Int32 expectedId, String expectedName)
+        private static void AssertCatalogApp(SteamAppBriefInfo? app, Int32 expectedId, String expectedName)
         {
             Assert.NotNull(app);
             Assert.True(app.AppId > 0);
@@ -357,17 +357,18 @@ namespace SteamWebApiLibTests
             Assert.Equal(TimeSpan.Zero, actual.Offset);
         }
 
-        private static void AssertPlatformApps(SteamAppInfo[] apps, Int32 firstId)
+        private static void AssertPlatformApps(SteamAppInfo?[]? apps, Int32 firstId)
         {
             Assert.NotNull(apps);
             Assert.Equal(SteamResponses.FeaturedAppsPerPlatform, apps.Length);
             AssertFeaturedApps(apps, firstId);
         }
 
-        private static void AssertFeaturedApps(IReadOnlyList<SteamAppInfo> featuredCollection, Int32 firstId)
+        private static void AssertFeaturedApps(IReadOnlyList<SteamAppInfo?>? featuredCollection, Int32 firstId)
         {
+            Assert.NotNull(featuredCollection);
             Assert.NotEmpty(featuredCollection);
-            Assert.Equal(firstId, featuredCollection[0].Id);
+            Assert.Equal(firstId, featuredCollection[0]?.Id);
             Assert.All(
                 featuredCollection,
                 featuredApp =>
@@ -383,6 +384,7 @@ namespace SteamWebApiLibTests
                     Assert.Equal(SteamResponses.FeaturedAppType, featuredApp.Type);
                     Assert.Equal(ControllerSupport.Full, featuredApp.ControllerSupport);
                     Assert.Equal(new DateTime(2023, 11, 14, 22, 13, 20, DateTimeKind.Utc), featuredApp.DiscountExpiration);
+                    Assert.NotNull(featuredApp.DiscountExpiration);
                     Assert.Equal(DateTimeKind.Utc, featuredApp.DiscountExpiration.Value.Kind);
                 }
             );

@@ -1,17 +1,21 @@
 # SteamWebApiLib
 
 [![NuGet](https://img.shields.io/nuget/v/SteamWebApiLib.svg)][gallery]
-[![AppVeyor](https://img.shields.io/appveyor/ci/Vasar007/SteamWebApiLib/master.svg)][ci]
+[![Build](https://github.com/Vasar007/SteamWebApiLib/actions/workflows/build.yml/badge.svg?branch=master)][ci]
 
 SteamWebApiLib lets a .NET app look up Steam games, packages, news and
 reviews. You can fetch store details without an API key.
 
 ## Look up a game
 
-This guide covers the source in this repository. [NuGet 1.1.0][nuget]
-predates the catalog and price fixes. To use those changes, clone this
-repository and reference the [library project][project] from an app
-that supports .NET Standard 2.0.
+The source and the 2.x packages require .NET 10. For older applications,
+[NuGet 1.1.0][nuget] targets .NET Standard 2.0 but predates the catalog
+and price fixes. To try the current code, clone this repository and
+reference the [library project][project] from a .NET 10 app.
+
+The public models describe missing fields with nullable annotations.
+Before you read a price, release date or list of genres, handle a missing
+value. For catalog data and featured items, a list can contain null entries.
 
 For example, place a console project next to the repository. From the
 console project directory, run this command with the .NET SDK.
@@ -59,18 +63,26 @@ without returning a partial list.
 
 ## Run the offline tests
 
-The [test project][tests] targets .NET Core 2.2. The tests use local
-responses and need no key. With a newer runtime, follow the
-[CI setup][ci-file] for runtime selection. Run this command at the
-repository root.
+The [tests] use local responses and need no key. Install the .NET 10
+SDK and run this command from the repository root.
 
 ```sh
 dotnet test SteamWebApiLib.sln -c Release
 ```
 
+## Contribute and release
+
+Start a branch from `master` and open a pull request to `master`.
+The [build workflow][ci-file] runs the tests on Windows and Linux.
+It builds a local package on ordinary pushes and pull requests.
+
+To publish a stable release, follow the [release guide][release].
+MinVer reads the version from the new Git tag. A tag alone does not
+publish a package.
+
 ## License and credits
 
-See the [Apache 2.0 license](LICENSE). The project draws on
+See the [Apache 2.0 license](https://github.com/Vasar007/SteamWebApiLib/blob/master/LICENSE). The project draws on
 [SteamStorefrontAPI] and [Narochno.Steam]. See the [library project][project]
 for dependency versions. Newtonsoft.Json is © 2007 James Newton-King
 and uses the [MIT license][mit].
@@ -79,13 +91,14 @@ and uses the [MIT license][mit].
 
 [gallery]: https://www.nuget.org/packages/SteamWebApiLib
 [nuget]: https://www.nuget.org/packages/SteamWebApiLib/1.1.0
-[ci]: https://ci.appveyor.com/project/Vasar007/steamwebapilib
-[project]: SteamWebApiLib/SteamWebApiLib.csproj
-[client]: SteamWebApiLib/SteamApiClient.cs
-[config]: SteamWebApiLib/SteamApiConfig.cs
-[sample]: SteamWebApiLibConsoleApp/Program.cs
-[tests]: SteamWebApiLibTests/SteamWebApiLibTests.csproj
-[ci-file]: appveyor.yml
+[ci]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/build.yml
+[project]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamWebApiLib.csproj
+[client]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamApiClient.cs
+[config]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamApiConfig.cs
+[sample]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLibConsoleApp/Program.cs
+[tests]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLibTests/SteamWebApiLibTests.csproj
+[ci-file]: https://github.com/Vasar007/SteamWebApiLib/blob/master/.github/workflows/build.yml
+[release]: https://github.com/Vasar007/SteamWebApiLib/blob/master/RELEASING.md
 [catalog]: https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList
 [keys]: https://partner.steamgames.com/doc/webapi_overview/auth
 [SteamStorefrontAPI]: https://github.com/mmuffins/SteamStorefrontAPI

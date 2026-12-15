@@ -3,22 +3,37 @@ using Newtonsoft.Json;
 
 namespace SteamWebApiLib.Models.PackageDetails
 {
+    /// <summary>
+    /// An app included in a package.
+    /// </summary>
     public partial class PackageApp : IEquatable<PackageApp>
     {
+        /// <summary>
+        /// The app ID.
+        /// </summary>
         [JsonProperty("id")]
         public int Id { get; set; }
 
+        /// <summary>
+        /// The display name of the app.
+        /// </summary>
         [JsonProperty("name")]
-        public string Name { get; set; }
+        public string? Name { get; set; }
 
 
+        /// <summary>
+        /// Creates a new instance of <see cref="PackageApp"/>.
+        /// </summary>
         public PackageApp()
         {
         }
 
         #region IEquatable<PackageApp> Implementation
 
-        public bool Equals(PackageApp other)
+        /// <summary>
+        /// Compares the app IDs.
+        /// </summary>
+        public bool Equals(PackageApp? other)
         {
             if (other is null) return false;
 
@@ -31,7 +46,8 @@ namespace SteamWebApiLib.Models.PackageDetails
 
         #region Object Overridden Methods
 
-        public override bool Equals(Object obj)
+        /// <inheritdoc/>
+        public override bool Equals(Object? obj)
         {
             if (obj is null) return false;
 
@@ -40,9 +56,11 @@ namespace SteamWebApiLib.Models.PackageDetails
             return Equals(personObj);
         }
 
+        /// <inheritdoc/>
         public override int GetHashCode() => Id.GetHashCode();
 
-        public override string ToString() => Name;
+        /// <inheritdoc/>
+        public override string? ToString() => Name;
 
         #endregion
     }

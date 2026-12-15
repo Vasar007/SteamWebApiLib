@@ -18,7 +18,7 @@
         /// <summary>
         /// The 32-character hexadecimal Web API key. Only catalog requests use this key.
         /// </summary>
-        public string ApiKey { get; set; }
+        public string? ApiKey { get; set; }
 
         /// <summary>
         /// The number of retries for HTTP responses with a status of 500 or higher.

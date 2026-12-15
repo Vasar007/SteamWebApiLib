@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SteamWebApiLib;
+using Xunit;
 
 namespace SteamWebApiLibTests.Helpers.Stubs.Http
 {
@@ -37,6 +38,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             });
             var handler = new StubHttpMessageHandler(request =>
             {
+                Assert.NotNull(request.RequestUri);
                 recorded.Add(request.RequestUri.Query.TrimStart('?'));
                 return StubHttpMessageHandler.Json(replies.Dequeue());
             });

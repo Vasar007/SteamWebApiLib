@@ -16,7 +16,7 @@ namespace SteamWebApiLib
             while (reader.Read() && reader.TokenType != JsonToken.EndObject)
             {
                 var name = reader.Value as string;
-                if (reader.TokenType != JsonToken.PropertyName || !names.Add(name) || !reader.Read())
+                if (reader.TokenType != JsonToken.PropertyName || name == null || !names.Add(name) || !reader.Read())
                 {
                     throw new SteamApiBadRequestException(InvalidObject);
                 }

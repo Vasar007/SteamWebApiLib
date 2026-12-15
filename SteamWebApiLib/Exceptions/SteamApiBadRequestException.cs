@@ -40,6 +40,7 @@ namespace SteamWebApiLib.Exceptions
         /// </summary>
         /// <param name="info">Serialization info.</param>
         /// <param name="context">Serialization context.</param>
+        [Obsolete("Formatter-based serialization is obsolete.", DiagnosticId = "SYSLIB0051")]
         protected SteamApiBadRequestException(SerializationInfo info, StreamingContext context)
           : base(info, context)
         {

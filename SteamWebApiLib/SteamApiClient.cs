@@ -47,7 +47,7 @@ namespace SteamWebApiLib
         /// Creates a reusable client for Steam requests.
         /// </summary>
         /// <param name="config">Client settings. Pass null to use the defaults.</param>
-        public SteamApiClient(SteamApiConfig config = null)
+        public SteamApiClient(SteamApiConfig? config = null)
             : this(config, new HttpClientHandler(), CreateCatalogHandler())
         {
         }
@@ -58,12 +58,12 @@ namespace SteamWebApiLib
             return new HttpClientHandler { AllowAutoRedirect = false };
         }
 
-        internal SteamApiClient(SteamApiConfig config, HttpMessageHandler handler)
+        internal SteamApiClient(SteamApiConfig? config, HttpMessageHandler handler)
             : this(config, handler, null)
         {
         }
 
-        internal SteamApiClient(SteamApiConfig config, HttpMessageHandler handler, HttpMessageHandler catalogHandler)
+        internal SteamApiClient(SteamApiConfig? config, HttpMessageHandler handler, HttpMessageHandler? catalogHandler)
         {
             _config = config ?? new SteamApiConfig();
             _httpClient = new HttpClient(handler);
@@ -178,7 +178,8 @@ namespace SteamWebApiLib
             {
                 throw new SteamApiBadRequestException("Steam did not return a list of reviews.");
             }
-            return data.ToObject<ReviewsResponse>();
+            return data.ToObject<ReviewsResponse>()
+                ?? throw new SteamApiBadRequestException("Steam returned an invalid reviews response.");
         }
 
         /// <summary>
@@ -321,8 +322,8 @@ namespace SteamWebApiLib
             var url = _config.SteamStoreBaseUrl + "/api/featured" + queryParameters;
             var data = await GetStoreResponseAsync(url, "status", token);
             var apps = data.ToObject<FeaturedApps>();
-            if (apps.FeaturedWin == null && apps.FeaturedMac == null &&
-                apps.FeaturedLinux == null && apps.LargeCapsules == null)
+            if (apps == null || (apps.FeaturedWin == null && apps.FeaturedMac == null &&
+                apps.FeaturedLinux == null && apps.LargeCapsules == null))
             {
                 throw new SteamApiBadRequestException("Steam did not return any featured app lists.");
             }
@@ -374,8 +375,9 @@ namespace SteamWebApiLib
             var url = _config.SteamStoreBaseUrl + "/api/featuredcategories" + queryParameters;
             var data = await GetStoreResponseAsync(url, "status", token);
             var categories = data.ToObject<FeaturedCategories>();
-            if (categories.ComingSoon == null && categories.NewReleases == null && categories.TopSellers == null &&
-                categories.Specials == null && categories.Genres == null && categories.TrailerSlideshow == null)
+            if (categories == null || (categories.ComingSoon == null && categories.NewReleases == null &&
+                categories.TopSellers == null && categories.Specials == null && categories.Genres == null &&
+                categories.TrailerSlideshow == null))
             {
                 throw new SteamApiBadRequestException("Steam did not return any featured categories.");
             }
@@ -463,7 +465,7 @@ namespace SteamWebApiLib
             using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None })
             {
                 reader.Read();
-                T data = null;
+                T? data = null;
                 var success = false;
                 foreach (var entry in JsonObjectFields.Read(reader, new HashSet<string>()))
                 {
@@ -473,7 +475,7 @@ namespace SteamWebApiLib
                     {
                         if (field == "success")
                         {
-                            success = reader.TokenType == JsonToken.Boolean && (bool)reader.Value;
+                            success = reader.TokenType == JsonToken.Boolean && reader.Value is true;
                             if (!success) throw new SteamApiBadRequestException(invalid);
                         }
                         else if (field == "data" && reader.TokenType == JsonToken.StartObject)

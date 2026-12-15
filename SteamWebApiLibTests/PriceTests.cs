@@ -40,6 +40,7 @@ namespace SteamWebApiLibTests
 
                 // Assert.
                 Assert.Equal(1, fixture.CallCount);
+                Assert.NotNull(app.PriceOverview);
                 Assert.Equal(InitialPrice, app.PriceOverview.Initial);
                 Assert.Equal(FinalPrice, app.PriceOverview.Final);
                 Assert.Equal(0.09, app.PriceOverview.Individual);
@@ -57,16 +58,19 @@ namespace SteamWebApiLibTests
             ]}";
 
             // Act.
-            var items = FeaturedApps.FromJson(json).FeaturedWin;
+            var items = FeaturedApps.FromJson(json)?.FeaturedWin;
 
             // Assert.
-            Assert.Equal(1.0, items[0].OriginalPrice);
-            Assert.Equal(0.0, items[0].FinalPrice);
-            Assert.Equal(0.99, items[1].OriginalPrice);
-            Assert.Equal(0.01, items[1].FinalPrice);
-            Assert.Equal(0.10, items[2].OriginalPrice);
-            Assert.Null(items[2].FinalPrice);
-            Assert.Null(items[3].FinalPrice);
+            Assert.NotNull(items);
+            Assert.Equal(4, items.Length);
+            Assert.All(items, item => Assert.NotNull(item));
+            Assert.Equal(1.0, items[0]?.OriginalPrice);
+            Assert.Equal(0.0, items[0]?.FinalPrice);
+            Assert.Equal(0.99, items[1]?.OriginalPrice);
+            Assert.Equal(0.01, items[1]?.FinalPrice);
+            Assert.Equal(0.10, items[2]?.OriginalPrice);
+            Assert.Null(items[2]?.FinalPrice);
+            Assert.Null(items[3]?.FinalPrice);
         }
 
         [Theory]
@@ -90,6 +94,7 @@ namespace SteamWebApiLibTests
             var price = json.ToObject<PriceOverview>();
 
             // Assert.
+            Assert.NotNull(price);
             Assert.Equal(InitialPrice, price.Initial);
             Assert.Equal(FinalPrice, price.Final);
         }
@@ -106,7 +111,10 @@ namespace SteamWebApiLibTests
             var saved = JsonConvert.SerializeObject(app, settings);
 
             // Assert.
-            Assert.Equal(freePrice, SteamApp.FromJson(saved).PriceOverview.Final);
+            var restored = SteamApp.FromJson(saved);
+            Assert.NotNull(restored);
+            Assert.NotNull(restored.PriceOverview);
+            Assert.Equal(freePrice, restored.PriceOverview.Final);
         }
 
         [Fact]
@@ -123,7 +131,9 @@ namespace SteamWebApiLibTests
                 var saved = JObject.FromObject(price);
 
                 // Assert.
-                Assert.Equal(cents, (Int32)saved["final"]);
+                var final = saved["final"];
+                Assert.NotNull(final);
+                Assert.Equal(cents, (Int32)final);
             }
         }
 
@@ -150,11 +160,18 @@ namespace SteamWebApiLibTests
 
             // Assert.
             var price = JObject.Parse(saved)["price_overview"];
-            Assert.Equal(JTokenType.Integer, price["initial"].Type);
-            Assert.Equal(InitialCents, (Int32)price["initial"]);
-            Assert.Equal(JTokenType.Integer, price["final"].Type);
-            Assert.Equal(FinalCents, (Int32)price["final"]);
+            Assert.NotNull(price);
+            var initial = price["initial"];
+            var final = price["final"];
+            Assert.NotNull(initial);
+            Assert.NotNull(final);
+            Assert.Equal(JTokenType.Integer, initial.Type);
+            Assert.Equal(InitialCents, (Int32)initial);
+            Assert.Equal(JTokenType.Integer, final.Type);
+            Assert.Equal(FinalCents, (Int32)final);
 
+            Assert.NotNull(restored);
+            Assert.NotNull(restored.PriceOverview);
             Assert.Equal(InitialPrice, restored.PriceOverview.Initial);
             Assert.Equal(FinalPrice, restored.PriceOverview.Final);
         }

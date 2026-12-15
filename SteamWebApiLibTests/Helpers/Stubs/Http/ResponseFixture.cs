@@ -10,7 +10,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             String expectedUrl,
             String response,
             Int32? id = null,
-            String name = null
+            String? name = null
         )
         {
             var body = FormatResponse(response, id, name);
@@ -51,7 +51,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             return new SteamClientFixture(handler, config: null);
         }
 
-        private static String FormatResponse(String response, Int32? id, String name)
+        private static String FormatResponse(String response, Int32? id, String? name)
         {
             var body = id.HasValue ? SteamResponses.WithId(response, id.Value) : response;
             return name == null ? body : body.Replace("$name", name);

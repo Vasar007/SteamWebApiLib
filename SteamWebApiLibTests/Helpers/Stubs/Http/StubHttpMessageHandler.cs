@@ -44,6 +44,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             cancellationToken.ThrowIfCancellationRequested();
             CallCount++;
             Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.NotNull(request.RequestUri);
             Assert.Empty(request.RequestUri.Fragment);
             return Task.FromResult(_respond(request, cancellationToken));
         }
@@ -57,6 +58,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
         public static void AssertUrl(String expectedUrl, HttpRequestMessage request)
         {
             var expectedUri = new Uri(expectedUrl);
+            Assert.NotNull(request.RequestUri);
             Assert.Equal(expectedUri.GetLeftPart(UriPartial.Path), request.RequestUri.GetLeftPart(UriPartial.Path));
             Assert.Equal(GetParameters(expectedUri), GetParameters(request.RequestUri));
         }
