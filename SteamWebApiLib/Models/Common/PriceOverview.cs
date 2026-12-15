@@ -12,7 +12,7 @@ namespace SteamWebApiLib.Models.Common
         [JsonConverter(typeof(SteamPriceStringConverter))]
         public double Initial { get; set; }
 
-        [JsonProperty("final", Required = Required.Always)]
+        [JsonProperty("final", Required = Required.Always, DefaultValueHandling = DefaultValueHandling.Include)]
         [JsonConverter(typeof(SteamPriceStringConverter))]
         public double Final { get; set; }
 

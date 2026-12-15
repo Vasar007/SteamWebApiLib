@@ -2,8 +2,10 @@ using System;
 using System.Globalization;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using SteamWebApiLib;
 using SteamWebApiLib.Models.AppDetails;
+using SteamWebApiLib.Models.Common;
 using SteamWebApiLib.Models.Featured;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
 using Xunit;
@@ -76,13 +78,42 @@ namespace SteamWebApiLibTests
         }
 
         [Fact]
+        public void InMemoryIntegerAmountsUseTheSameScaleAsJsonText()
+        {
+            var json = JObject.FromObject(new { initial = 1900, final = 1425U });
+
+            var price = json.ToObject<PriceOverview>();
+
+            Assert.Equal(19, price.Initial);
+            Assert.Equal(14.25, price.Final);
+        }
+
+        [Fact]
+        public void SavingWithoutDefaultsPreservesAnExplicitZeroPrice()
+        {
+            const String json = @"{""price_overview"":{""initial"":1900,""final"":0}}";
+            var app = SteamApp.FromJson(json);
+            var settings = new JsonSerializerSettings { DefaultValueHandling = DefaultValueHandling.Ignore };
+
+            var saved = JsonConvert.SerializeObject(app, settings);
+
+            Assert.Equal(0, SteamApp.FromJson(saved).PriceOverview.Final);
+        }
+
+        [Fact]
         public void SavingAnAppKeepsThePriceInCents()
         {
             const String json = @"{""price_overview"":{""initial"":1900,""final"":1425}}";
             var app = SteamApp.FromJson(json);
 
             var saved = JsonConvert.SerializeObject(app);
+            var price = JObject.Parse(saved)["price_overview"];
             var restored = SteamApp.FromJson(saved);
+
+            Assert.Equal(JTokenType.Integer, price["initial"].Type);
+            Assert.Equal(1900, (Int32)price["initial"]);
+            Assert.Equal(JTokenType.Integer, price["final"].Type);
+            Assert.Equal(1425, (Int32)price["final"]);
 
             Assert.Equal(19, restored.PriceOverview.Initial);
             Assert.Equal(14.25, restored.PriceOverview.Final);

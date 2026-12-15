@@ -32,10 +32,13 @@ namespace SteamWebApiLib.Models.Common
                 return cents / 100.0;
             }
 
-            if (reader.TokenType == JsonToken.String &&
-                long.TryParse((string)reader.Value, NumberStyles.None, CultureInfo.InvariantCulture, out cents))
+            if (reader.TokenType == JsonToken.String || reader.TokenType == JsonToken.Integer)
             {
-                return cents / 100.0;
+                var text = Convert.ToString(reader.Value, CultureInfo.InvariantCulture);
+                if (long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out cents))
+                {
+                    return cents / 100.0;
+                }
             }
 
             throw new JsonSerializationException(InvalidPrice);
