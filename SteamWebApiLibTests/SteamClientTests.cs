@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Xunit;
 using SteamWebApiLib;
+using SteamWebApiLib.Models.BriefInfo;
 using SteamWebApiLib.Models.Requests;
 using SteamWebApiLib.Models.Common;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
@@ -28,12 +29,18 @@ namespace SteamWebApiLibTests
         public async Task TestGetAppList()
         {
             // Arrange.
-            const String url = ApiUrl + "/ISteamApps/GetAppList/v0002/";
+            var handler = new StubHttpMessageHandler(StoreCatalogTests.CatalogUrl, SteamResponses.AppList);
+            var config = new SteamApiConfig { ApiKey = StoreCatalogTests.TestKey };
 
             // Act.
-            var appList = await CallAsync(url, SteamResponses.AppList, client => client.GetAppListAsync());
+            SteamAppBriefInfoList appList;
+            using (var client = new SteamApiClient(config, handler))
+            {
+                appList = await client.GetAppListAsync();
+            }
 
             // Assert.
+            Assert.Equal(1, handler.CallCount);
             Assert.NotNull(appList);
             Assert.NotNull(appList.Apps);
 

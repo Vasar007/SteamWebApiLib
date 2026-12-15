@@ -7,13 +7,28 @@
 
 SteamWepApiLib is a .NET wrapper for the Steam API. It provides a set of methods to retrieve various data from the Steam API. Library can interact with Steam Strorefront API and Steam Web API (each API provides a different set of data).
 
-The Steam API is not officially available or documented. So, all data in this library was either collected by trial and error from unofficial API documentation, and is therefore provided as-is.
+Valve documents the [Steam Store catalog][catalog]. Some other methods rely
+on unofficial documentation and examples.
 
 ## Installation
 
 Install [NuGet package](https://www.nuget.org/packages/SteamWebApiLib).
 
 ## Usage examples
+
+`GetAppListAsync` now requires a [Steam Web API key][keys]. Set
+`SteamApiConfig.ApiKey` to the 32 hexadecimal digits of your key. Keep
+`SteamPoweredBaseUrl` at its default value of `https://api.steampowered.com`.
+The client sends the key only in the `x-webapi-key` header for the catalog.
+It refuses redirects for these requests. Keep the key out of source control.
+
+The client reads all pages of games, DLC, software, videos and hardware.
+If a page fails, the call throws an exception and returns no partial list.
+Without the `STEAM_WEB_API_KEY` environment variable, the example skips
+the catalog. The other methods work without a key.
+
+[catalog]: https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList
+[keys]: https://partner.steamgames.com/doc/webapi_overview/auth
 
 ```cs
 using System;
@@ -27,12 +42,24 @@ using SteamWebApiLib.Models.PackageDetails;
 
 private static async Task Examples()
 {
-    var steamApiClient = new SteamApiClient();
+    var config = new SteamApiConfig
+    {
+        ApiKey = Environment.GetEnvironmentVariable("STEAM_WEB_API_KEY"),
+    };
+    using (var client = new SteamApiClient(config))
+    {
+        await ShowStoreExamples(client);
 
-    // Get full list of SteamApps.
-    SteamAppBriefInfoList steamAppList = await steamApiClient.GetAppListAsync();
-    Console.WriteLine($"Got {steamAppList.Apps.Length.ToString()} items.");
+        if (!string.IsNullOrWhiteSpace(config.ApiKey))
+        {
+            SteamAppBriefInfoList catalog = await client.GetAppListAsync();
+            Console.WriteLine($"Got {catalog.Apps.Length} items.");
+        }
+    }
+}
 
+private static async Task ShowStoreExamples(SteamApiClient steamApiClient)
+{
     // Get details for SteamApp with ID 292030 (The Witcher 3: Wild Hunt).
     SteamApp steamApp1 = await steamApiClient.GetSteamAppAsync(292030);
     Console.WriteLine($"Got response for {steamApp1.Name}.");

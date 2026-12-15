@@ -11,15 +11,22 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
 {
     internal sealed class StubHttpMessageHandler : HttpMessageHandler
     {
-        private readonly Uri _expectedUri;
-        private readonly String _json;
+        private readonly Func<HttpRequestMessage, HttpResponseMessage> _respond;
 
         public Int32 CallCount { get; private set; }
 
         public StubHttpMessageHandler(String expectedUrl, String json)
         {
-            _expectedUri = new Uri(expectedUrl);
-            _json = json;
+            _respond = request =>
+            {
+                AssertUrl(expectedUrl, request);
+                return Json(json);
+            };
+        }
+
+        public StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> respond)
+        {
+            _respond = respond;
         }
 
         protected override Task<HttpResponseMessage> SendAsync(
@@ -30,15 +37,23 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             cancellationToken.ThrowIfCancellationRequested();
             CallCount++;
             Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal(_expectedUri.GetLeftPart(UriPartial.Path), request.RequestUri.GetLeftPart(UriPartial.Path));
-            Assert.Equal(GetParameters(_expectedUri), GetParameters(request.RequestUri));
             Assert.Empty(request.RequestUri.Fragment);
+            return Task.FromResult(_respond(request));
+        }
 
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
+        public static void AssertUrl(String expectedUrl, HttpRequestMessage request)
+        {
+            var expectedUri = new Uri(expectedUrl);
+            Assert.Equal(expectedUri.GetLeftPart(UriPartial.Path), request.RequestUri.GetLeftPart(UriPartial.Path));
+            Assert.Equal(GetParameters(expectedUri), GetParameters(request.RequestUri));
+        }
+
+        public static HttpResponseMessage Json(String json)
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(_json, Encoding.UTF8, "application/json"),
+                Content = new StringContent(json, Encoding.UTF8, "application/json"),
             };
-            return Task.FromResult(response);
         }
 
         private static String[] GetParameters(Uri uri)

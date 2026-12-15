@@ -1,8 +1,13 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Net;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Polly;
 using Polly.Retry;
@@ -30,6 +35,11 @@ namespace SteamWebApiLib
         /// An HTTP client to use if pooling connections.
         /// </summary>
         private readonly HttpClient _httpClient;
+        private readonly HttpClient _catalogClient;
+
+        private const string CatalogOrigin = "https://api.steampowered.com";
+        private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/" +
+            "?include_games=true&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
 
         /// <summary>
         /// Contains additional data which client uses in requests.
@@ -47,37 +57,151 @@ namespace SteamWebApiLib
         /// </summary>
         /// <param name="config">Client configuration.</param>
         public SteamApiClient(SteamApiConfig config = null)
-            : this(config, new HttpClientHandler())
+            : this(config, new HttpClientHandler(), new HttpClientHandler { AllowAutoRedirect = false })
         {
         }
 
         internal SteamApiClient(SteamApiConfig config, HttpMessageHandler handler)
+            : this(config, handler, null)
+        {
+        }
+
+        private SteamApiClient(SteamApiConfig config, HttpMessageHandler handler, HttpMessageHandler catalogHandler)
         {
             _config = config ?? new SteamApiConfig();
             _httpClient = new HttpClient(handler);
+            _catalogClient = new HttpClient(catalogHandler ?? handler, disposeHandler: catalogHandler != null);
         }
 
 
         /// <summary>
-        /// Retrieves all available applications in Steam Store (including DLL, VR apps and e.t.c.).
-        /// </summary>  
-        /// <param name="token">Propogates notification that operation should be cancelled.</param>
-        /// <returns>List of app identifiers and its names.</returns>
+        /// Reads all pages of the Steam Store catalog. Set <see cref="SteamApiConfig.ApiKey"/> first.
+        /// </summary>
+        /// <param name="token">Cancels the catalog request.</param>
+        /// <returns>App IDs and names in catalog order.</returns>
         public async Task<SteamAppBriefInfoList> GetAppListAsync(CancellationToken token = default)
         {
-            using (var response = await GetRetryPolicy().ExecuteAsync(
-                       () => _httpClient.GetAsync(_config.SteamPoweredBaseUrl +
-                           "/ISteamApps/GetAppList/v0002/", token)))
+            token.ThrowIfCancellationRequested();
+            var key = _config.ApiKey;
+            if (key == null || key.Length != 32 || !key.All(Uri.IsHexDigit))
             {
-                response.EnsureSuccessStatusCode();
-
-                var result = await response.Content.ReadAsStringAsync();
-
-                // The actual payload is wrapped, drill down to the third level to get to it.
-                var jsonData = JToken.Parse(result).First.First;
-
-                return jsonData.ToObject<SteamAppBriefInfoList>();
+                throw new InvalidOperationException(
+                    "Set SteamApiConfig.ApiKey to a 32-digit hexadecimal Steam Web API key."
+                );
             }
+
+            if (!Uri.TryCreate(_config.SteamPoweredBaseUrl, UriKind.Absolute, out var origin) ||
+                origin.AbsoluteUri != CatalogOrigin + "/")
+            {
+                throw new InvalidOperationException("The catalog requires " + CatalogOrigin + ".");
+            }
+
+            var policy = GetRetryPolicy();
+            var apps = new List<SteamAppBriefInfo>();
+            int cursor = 0;
+            do
+            {
+                var url = CatalogUrl;
+                if (cursor != 0)
+                {
+                    url += "&last_appid=" + cursor.ToString(CultureInfo.InvariantCulture);
+                }
+
+                var send = policy.ExecuteAsync(ct => SendCatalogRequestAsync(url, key, ct), token);
+                using (var response = await send)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (response.StatusCode != HttpStatusCode.OK)
+                    {
+                        throw new HttpRequestException($"The Steam catalog returned HTTP {(int)response.StatusCode}.");
+                    }
+
+                    var body = await response.Content.ReadAsStringAsync();
+                    cursor = ReadCatalogPage(body, apps, cursor);
+                }
+                token.ThrowIfCancellationRequested();
+            }
+            while (cursor != 0);
+
+            return new SteamAppBriefInfoList { Apps = apps.ToArray() };
+        }
+
+        private async Task<HttpResponseMessage> SendCatalogRequestAsync(string url, string key, CancellationToken token)
+        {
+            using (var request = new HttpRequestMessage(HttpMethod.Get, url))
+            {
+                request.Headers.Add("x-webapi-key", key);
+                return await _catalogClient.SendAsync(request, token);
+            }
+        }
+
+        private static int ReadCatalogPage(string body, List<SteamAppBriefInfo> apps, int cursor)
+        {
+            const string invalidPage = "Steam returned an incomplete catalog page.";
+            JObject root;
+            try
+            {
+                using (var reader = new JsonTextReader(new StringReader(body)))
+                {
+                    reader.DateParseHandling = DateParseHandling.None;
+                    var settings = new JsonLoadSettings
+                    {
+                        DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error,
+                    };
+                    root = JObject.Load(reader, settings);
+                    if (reader.Read())
+                    {
+                        throw new SteamApiBadRequestException(invalidPage);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                throw new SteamApiBadRequestException(invalidPage);
+            }
+
+            var page = root["response"] as JObject;
+            var items = page?["apps"] as JArray;
+            var more = page?["have_more_results"];
+            if (root["error"] != null || page?["error"] != null || items == null ||
+                items.Count == 0 || (more != null && more.Type != JTokenType.Boolean))
+            {
+                throw new SteamApiBadRequestException(invalidPage);
+            }
+
+            foreach (var item in items)
+            {
+                var app = item as JObject;
+                var appId = ReadAppId(app?["appid"]);
+                var name = app?["name"];
+                if (appId <= cursor || name?.Type != JTokenType.String)
+                {
+                    throw new SteamApiBadRequestException(invalidPage);
+                }
+                apps.Add(new SteamAppBriefInfo { AppId = appId, Name = (string)name });
+                cursor = appId;
+            }
+
+            if (more == null || !(bool)more)
+            {
+                return 0;
+            }
+
+            if (ReadAppId(page["last_appid"]) != cursor)
+            {
+                throw new SteamApiBadRequestException("Steam returned an invalid catalog cursor.");
+            }
+            return cursor;
+        }
+
+        private static int ReadAppId(JToken value)
+        {
+            if (value?.Type == JTokenType.Integer && value is JValue number &&
+                number.Value is long id && id > 0 && id <= int.MaxValue)
+            {
+                return (int)id;
+            }
+            throw new SteamApiBadRequestException("Steam returned an invalid catalog app ID.");
         }
 
         /// <summary>
@@ -142,7 +266,6 @@ namespace SteamWebApiLib
         {
             var queryParameters = new QueryParametersBuilder();
             queryParameters.AppendParameter("format", "json");
-            queryParameters.AppendParameter("key", _config.ApiKey);
             queryParameters.AppendParameter("appid", request.AppId.ToString());
             if (request.EndDate.HasValue)
             {
@@ -489,6 +612,7 @@ namespace SteamWebApiLib
                 _disposedValue = true;
 
                 _httpClient.Dispose();
+                _catalogClient.Dispose();
             }
         }
 

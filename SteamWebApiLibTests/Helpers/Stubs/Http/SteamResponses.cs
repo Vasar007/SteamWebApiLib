@@ -7,7 +7,8 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
     internal static class SteamResponses
     {
         public const String AppList = @"{
-            ""applist"": { ""apps"": [
+            ""metadata"": {},
+            ""response"": { ""apps"": [
                 { ""appid"": 10, ""name"": ""First game"" },
                 { ""appid"": 20, ""name"": ""Second game"" }
             ] }
