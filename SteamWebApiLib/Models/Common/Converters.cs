@@ -52,8 +52,9 @@ namespace SteamWebApiLib.Models.Common
                 return;
             }
 
-            var cents = (decimal)(double)value * 100;
-            if (cents < 0 || cents != decimal.Truncate(cents))
+            var amount = (double)value;
+            var cents = Math.Round(amount * 100);
+            if (cents < 0 || cents >= long.MaxValue || cents / 100.0 != amount)
             {
                 throw new JsonSerializationException(InvalidPrice);
             }

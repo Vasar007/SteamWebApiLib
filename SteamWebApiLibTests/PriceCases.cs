@@ -22,6 +22,16 @@ namespace SteamWebApiLibTests
             yield return new Object[] { @"{""final"":""14,25""}" };
             yield return new Object[] { @"{""final"":14.25}" };
             yield return new Object[] { @"{""final"":""bad""}" };
+            yield return new Object[] { @"{""final"":-1}" };
+            yield return new Object[] { @"{""final"":""-1""}" };
+            yield return new Object[] { @"{""final"":"" 1""}" };
+            yield return new Object[] { @"{""initial"":null,""final"":1425}" };
+        }
+
+        public static IEnumerable<Object[]> InvalidAmounts()
+        {
+            yield return new Object[] { -1.0 };
+            yield return new Object[] { 14.255 };
         }
     }
 }

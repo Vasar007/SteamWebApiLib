@@ -101,6 +101,28 @@ namespace SteamWebApiLibTests
         }
 
         [Fact]
+        public void SavingEachCentBelowOneHundredUnitsPreservesTheAmount()
+        {
+            for (var cents = 0; cents < 10000; cents++)
+            {
+                var price = new PriceOverview { Final = cents / 100.0 };
+
+                var saved = JObject.FromObject(price);
+
+                Assert.Equal(cents, (Int32)saved["final"]);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(PriceCases.InvalidAmounts), MemberType = typeof(PriceCases))]
+        public void SavingInvalidAmountsDoesNotRoundThemIntoPrices(Double amount)
+        {
+            var price = new PriceOverview { Final = amount };
+
+            Assert.Throws<JsonSerializationException>(() => JsonConvert.SerializeObject(price));
+        }
+
+        [Fact]
         public void SavingAnAppKeepsThePriceInCents()
         {
             const String json = @"{""price_overview"":{""initial"":1900,""final"":1425}}";
