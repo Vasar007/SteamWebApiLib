@@ -95,12 +95,8 @@ dotnet test SteamWebApiLib.sln -c Release
 ## Contribute and release
 
 Start a branch from `master` and open a pull request to `master`.
-The [build workflow][ci-file] runs the tests on Windows and Linux.
-It builds a local package on ordinary pushes and pull requests.
-
-To publish a stable release, follow the [release guide][release].
-MinVer reads the version from the new Git tag. A tag alone does not
-publish a package.
+See [CI and NuGet releases][release] to find a test package, publish a
+version or recover a failed upload.
 
 ## License and credits
 
@@ -119,8 +115,7 @@ and uses the [MIT license][mit].
 [config]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamApiConfig.cs
 [sample]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLibConsoleApp/Program.cs
 [tests]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLibTests/SteamWebApiLibTests.csproj
-[ci-file]: https://github.com/Vasar007/SteamWebApiLib/blob/master/.github/workflows/build.yml
-[release]: https://github.com/Vasar007/SteamWebApiLib/blob/master/RELEASING.md
+[release]: https://github.com/Vasar007/SteamWebApiLib/blob/master/RELEASING.md#follow-a-build
 [catalog]: https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList
 [keys]: https://partner.steamgames.com/doc/webapi_overview/auth
 [SteamStorefrontAPI]: https://github.com/mmuffins/SteamStorefrontAPI
