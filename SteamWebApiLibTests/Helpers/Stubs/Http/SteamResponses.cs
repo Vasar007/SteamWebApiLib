@@ -57,7 +57,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
                 ""page_image"": ""https://images.invalid/page.jpg"",
                 ""small_logo"": ""https://images.invalid/logo.jpg"",
                 ""apps"": [{ ""id"": 322330, ""name"": ""Survival game"" }],
-                ""price"": { ""currency"": ""USD"", ""discount_percent"": 20 },
+                ""price"": { ""currency"": ""USD"", ""initial"": 500, ""final"": 400, ""discount_percent"": 20 },
                 ""platforms"": { ""windows"": true }, ""controller"": { ""full_gamepad"": true },
                 ""release_date"": { ""coming_soon"": false, ""date"": ""21 Apr, 2016"" }
             } }
