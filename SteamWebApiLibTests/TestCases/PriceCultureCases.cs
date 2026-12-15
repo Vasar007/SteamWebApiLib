@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace SteamWebApiLibTests.TestCases
 {
-    public sealed class PriceCultureCases : List<Object[]>
+    internal sealed class PriceCultureCases : List<Object[]>
     {
         public PriceCultureCases()
         {

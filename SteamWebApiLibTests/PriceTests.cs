@@ -87,7 +87,7 @@ namespace SteamWebApiLibTests
             // Arrange.
             var json = @"{""price_overview"":" + price + "}";
 
-            // Act and assert.
+            // Act & Assert.
             Assert.Throws<JsonSerializationException>(() => SteamApp.FromJson(json));
         }
 
@@ -145,7 +145,7 @@ namespace SteamWebApiLibTests
             // Arrange.
             var price = new PriceOverview { Final = amount };
 
-            // Act and assert.
+            // Act & Assert.
             Assert.Throws<JsonSerializationException>(() => JsonConvert.SerializeObject(price));
         }
 
@@ -170,6 +170,8 @@ namespace SteamWebApiLibTests
             Assert.Equal(FinalPrice, restored.PriceOverview.Final);
         }
 
+        #region Helper Methods
+
         private static String CreateAppResponse(Int32 appId)
         {
             var data = new
@@ -192,5 +194,7 @@ namespace SteamWebApiLibTests
                 price_overview = new { initial = InitialCents, final = finalCents }
             });
         }
+
+        #endregion
     }
 }

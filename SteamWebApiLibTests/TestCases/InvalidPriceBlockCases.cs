@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace SteamWebApiLibTests.TestCases
 {
-    public sealed class InvalidPriceBlockCases : List<Object[]>
+    internal sealed class InvalidPriceBlockCases : List<Object[]>
     {
         public InvalidPriceBlockCases()
         {
