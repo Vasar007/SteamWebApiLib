@@ -8,7 +8,7 @@ namespace SteamWebApiLibTests.TestCases
         private static readonly Dictionary<String, String> Responses = new Dictionary<String, String>
         {
             { "Missing success flag", @"{""reviews"":[]}" },
-            { "Missing review list", @"{""success"":1}" }
+            { "Missing review list", @"{""success"":1}" },
         };
 
         public InvalidReviewsCases()

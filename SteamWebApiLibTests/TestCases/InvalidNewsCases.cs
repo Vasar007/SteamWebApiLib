@@ -9,7 +9,7 @@ namespace SteamWebApiLibTests.TestCases
         {
             { "Missing news object", @"{""other"":{""appid"":$id,""newsitems"":[]}}" },
             { "Wrong news app ID", @"{""appnews"":{""appid"":7,""newsitems"":[]}}" },
-            { "Missing news items", @"{""appnews"":{""appid"":$id}}" }
+            { "Missing news items", @"{""appnews"":{""appid"":$id}}" },
         };
 
         public InvalidNewsCases()

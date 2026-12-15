@@ -12,7 +12,7 @@ namespace SteamWebApiLibTests.TestCases
             { "Missing data", @"{""$id"":{""success"":true}}" },
             { "Null data", @"{""$id"":{""success"":true,""data"":null}}" },
             { "Failure with array data", @"{""$id"":{""success"":false,""data"":[]}}" },
-            { "Numeric success flag", @"{""$id"":{""success"":2,""data"":{""steam_appid"":$id}}}" }
+            { "Numeric success flag", @"{""$id"":{""success"":2,""data"":{""steam_appid"":$id}}}" },
         };
 
         public InvalidDetailsCases()
