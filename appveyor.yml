@@ -27,8 +27,15 @@ test_script:
 after_test:
   - cmd: dotnet pack SteamWebApiLib -c Release --no-restore
 
-artifacts:
-  - path: SteamWebApiLib\bin\Release\*.nupkg
+  - ps: |
+      if ($env:APPVEYOR_REPO_BRANCH -ceq 'master' -and
+          $env:CONFIGURATION -ceq 'Release' -and
+          $env:STEAMWEBAPILIB_PUBLISH -ceq 'true' -and
+          -not $env:APPVEYOR_PULL_REQUEST_NUMBER) {
+        Get-ChildItem SteamWebApiLib\bin\Release\*.nupkg | ForEach-Object {
+          Push-AppveyorArtifact $_.FullName
+        }
+      }
 
 deploy:  
   - provider: Environment
