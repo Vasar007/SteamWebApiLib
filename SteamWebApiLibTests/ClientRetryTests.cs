@@ -58,7 +58,8 @@ namespace SteamWebApiLibTests
         public async Task GetFeaturedAppsAsync_BadRequest_ThrowsWithoutRetry()
         {
             // Arrange.
-            using (var fixture = RetryFixture.WithResponses(new[] { HttpStatusCode.BadRequest }))
+            var replies = new[] { HttpStatusCode.BadRequest };
+            using (var fixture = RetryFixture.WithResponses(replies, retryAttempts: 3))
             {
                 // Act & Assert.
                 await Assert.ThrowsAsync<HttpRequestException>(() => fixture.Client.GetFeaturedAppsAsync());
@@ -72,7 +73,7 @@ namespace SteamWebApiLibTests
         {
             // Arrange.
             var failure = new HttpRequestException("Connection lost");
-            using (var fixture = RetryFixture.WithTransportFailure(failure))
+            using (var fixture = RetryFixture.WithTransportFailure(failure, retryAttempts: 3))
             {
                 // Act & Assert.
                 var error = await Assert.ThrowsAsync<HttpRequestException>(() => fixture.Client.GetFeaturedAppsAsync());
@@ -131,9 +132,10 @@ namespace SteamWebApiLibTests
                 fixture.Responses,
                 response =>
                 {
+                    var status = response.StatusCode;
                     Assert.Throws<ObjectDisposedException>(() =>
                     {
-                        response.StatusCode = HttpStatusCode.OK;
+                        response.StatusCode = status;
                     });
                 }
             );

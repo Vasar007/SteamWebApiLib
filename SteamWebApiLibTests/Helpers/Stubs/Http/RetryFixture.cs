@@ -60,9 +60,9 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             );
         }
 
-        public static RetryFixture WithTransportFailure(HttpRequestException failure)
+        public static RetryFixture WithTransportFailure(HttpRequestException failure, Int32 retryAttempts)
         {
-            return new RetryFixture((fixture, token) => throw failure);
+            return new RetryFixture((fixture, token) => throw failure, retryAttempts);
         }
 
         public static RetryFixture CancelDuringRequest()
