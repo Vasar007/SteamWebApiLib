@@ -47,9 +47,14 @@ namespace SteamWebApiLib
         /// </summary>
         /// <param name="config">Client configuration.</param>
         public SteamApiClient(SteamApiConfig config = null)
+            : this(config, new HttpClientHandler())
+        {
+        }
+
+        internal SteamApiClient(SteamApiConfig config, HttpMessageHandler handler)
         {
             _config = config ?? new SteamApiConfig();
-            _httpClient = new HttpClient();
+            _httpClient = new HttpClient(handler);
         }
 
 

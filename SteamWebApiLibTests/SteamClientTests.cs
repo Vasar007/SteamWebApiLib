@@ -1,48 +1,39 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Xunit;
 using SteamWebApiLib;
 using SteamWebApiLib.Models.Requests;
 using SteamWebApiLib.Models.Common;
+using SteamWebApiLibTests.Helpers.Stubs.Http;
 
 namespace SteamWebApiLibTests
 {
     public class SteamApiClientTests
     {
-        private const CountryCode _defaulCountryCode = CountryCode.USA;
-
-        private const Language _defaulLanguage = Language.English;
-
-        private readonly SteamApiClient _steamApiClient;
-
+        private const String ApiUrl = "https://api.invalid";
+        private const String StoreUrl = "https://store.invalid";
+        private const Int32 TeamFortress = 440;
+        private const Int32 Witcher = 292030;
+        private const Int32 MortalKombat = 976310;
+        private const Int32 DontStarvePackage = 68179;
 
         public SteamApiClientTests()
         {
-            _steamApiClient = new SteamApiClient();
         }
 
-        private static void CheckFeatureadAppsCollections(
-            IReadOnlyList<SteamAppInfo> featuredCollection)
-        {
-            Assert.NotEmpty(featuredCollection);
-            Assert.All(featuredCollection, featuredApp =>
-            {
-                Assert.NotNull(featuredApp);
-                Assert.NotNull(featuredApp.Currency);
-                Assert.NotNull(featuredApp.HeaderImage);
-                Assert.True(featuredApp.Id > 0);
-                Assert.NotNull(featuredApp.LargeCapsuleImage);
-                Assert.NotNull(featuredApp.Name);
-                Assert.NotNull(featuredApp.SmallCapsuleImage);
-                Assert.True(featuredApp.Type >= 0);
-            });
-        }
+        #region GetAppListAsync Tests
 
         [Fact]
         public async Task TestGetAppList()
         {
-            var appList = await _steamApiClient.GetAppListAsync();
+            // Arrange.
+            const String url = ApiUrl + "/ISteamApps/GetAppList/v0002/";
 
+            // Act.
+            var appList = await CallAsync(url, SteamResponses.AppList, client => client.GetAppListAsync());
+
+            // Assert.
             Assert.NotNull(appList);
             Assert.NotNull(appList.Apps);
 
@@ -55,17 +46,25 @@ namespace SteamWebApiLibTests
             });
         }
 
-        // 440 = Team Fortress 2 AppId
-        // 292030 = The Witcher 3: Wild Hunt AppId
-        // 976310 = Mortal Kombat 11 AppId
-        [Theory]
-        [InlineData(440)]
-        [InlineData(292030)]
-        [InlineData(976310)]
-        public async Task TestGetAppNews(int appId)
-        {
-            var appNews = await _steamApiClient.GetAppNewsAsync(new GetNewsRequest(appId));
+        #endregion
 
+        #region GetAppNewsAsync Tests
+
+        [Theory]
+        [InlineData(TeamFortress)]
+        [InlineData(Witcher)]
+        [InlineData(MortalKombat)]
+        public async Task TestGetAppNews(Int32 appId)
+        {
+            // Arrange.
+            var url = $"{ApiUrl}/ISteamNews/GetNewsForApp/v0002/?format=json&appid={appId}";
+            var json = SteamResponses.WithId(SteamResponses.News, appId);
+            var request = new GetNewsRequest(appId);
+
+            // Act.
+            var appNews = await CallAsync(url, json, client => client.GetAppNewsAsync(request));
+
+            // Assert.
             Assert.NotNull(appNews);
             Assert.Equal(appId, appNews.AppId);
             Assert.NotNull(appNews.NewsItems);
@@ -84,15 +83,26 @@ namespace SteamWebApiLibTests
             });
         }
 
+        #endregion
+
+        #region GetFeaturedAppsAsync Tests
+
         [Theory]
-        [InlineData(_defaulCountryCode, _defaulLanguage)]
+        [InlineData(CountryCode.USA, Language.English)]
         [InlineData(CountryCode.Germany, Language.German)]
         public async Task TestGetFeaturedApps(CountryCode countryCode, Language language)
         {
-            var featuredApps = await _steamApiClient.GetFeaturedAppsAsync(
-                countryCode, language
+            // Arrange.
+            var url = $"{StoreUrl}/api/featured?{GetLocale(countryCode, language)}";
+
+            // Act.
+            var featuredApps = await CallAsync(
+                url,
+                SteamResponses.FeaturedApps,
+                client => client.GetFeaturedAppsAsync(countryCode, language)
             );
 
+            // Assert.
             Assert.NotNull(featuredApps);
             Assert.NotNull(featuredApps.FeaturedLinux);
             Assert.NotNull(featuredApps.FeaturedMac);
@@ -100,21 +110,34 @@ namespace SteamWebApiLibTests
             Assert.NotNull(featuredApps.LargeCapsules);
             Assert.NotNull(featuredApps.Layout);
 
-            const int featuredAppsCount = 10;
+            const Int32 featuredAppsCount = SteamResponses.FeaturedAppsPerPlatform;
             Assert.Equal(featuredAppsCount, featuredApps.FeaturedLinux.Length);
             Assert.Equal(featuredAppsCount, featuredApps.FeaturedMac.Length);
             Assert.Equal(featuredAppsCount, featuredApps.FeaturedWin.Length);
 
-            CheckFeatureadAppsCollections(featuredApps.FeaturedLinux);
-            CheckFeatureadAppsCollections(featuredApps.FeaturedMac);
-            CheckFeatureadAppsCollections(featuredApps.FeaturedWin);
+            AssertFeaturedApps(featuredApps.FeaturedLinux);
+            AssertFeaturedApps(featuredApps.FeaturedMac);
+            AssertFeaturedApps(featuredApps.FeaturedWin);
         }
+
+        #endregion
+
+        #region GetFeaturedCategoriesAsync Tests
 
         [Fact]
         public async Task TestGetFeaturedCategories()
         {
-            var featuredCategories = await _steamApiClient.GetFeaturedCategoriesAsync();
+            // Arrange.
+            const String url = StoreUrl + "/api/featuredcategories";
 
+            // Act.
+            var featuredCategories = await CallAsync(
+                url,
+                SteamResponses.FeaturedCategories,
+                client => client.GetFeaturedCategoriesAsync()
+            );
+
+            // Assert.
             Assert.NotNull(featuredCategories);
             Assert.NotNull(featuredCategories.ComingSoon);
             Assert.NotNull(featuredCategories.Genres);
@@ -123,23 +146,33 @@ namespace SteamWebApiLibTests
             Assert.NotNull(featuredCategories.TopSellers);
             Assert.NotNull(featuredCategories.TrailerSlideshow);
 
-            CheckFeatureadAppsCollections(featuredCategories.ComingSoon.Items);
-            CheckFeatureadAppsCollections(featuredCategories.NewReleases.Items);
-            CheckFeatureadAppsCollections(featuredCategories.Specials.Items);
-            CheckFeatureadAppsCollections(featuredCategories.TopSellers.Items);
+            AssertFeaturedApps(featuredCategories.ComingSoon.Items);
+            AssertFeaturedApps(featuredCategories.NewReleases.Items);
+            AssertFeaturedApps(featuredCategories.Specials.Items);
+            AssertFeaturedApps(featuredCategories.TopSellers.Items);
         }
 
-        // 68179 = Don't Starve Together PackageId
+        #endregion
+
+        #region GetPackageInfoAsync Tests
+
         [Theory]
-        [InlineData(68179, _defaulCountryCode, _defaulLanguage)]
-        [InlineData(68179, CountryCode.Germany, Language.German)]
-        public async Task TestGetPackageInfo(int packageId, CountryCode countryCode,
-            Language language)
+        [InlineData(DontStarvePackage, CountryCode.USA, Language.English)]
+        [InlineData(DontStarvePackage, CountryCode.Germany, Language.German)]
+        public async Task TestGetPackageInfo(Int32 packageId, CountryCode countryCode, Language language)
         {
-            var packageInfo = await _steamApiClient.GetPackageInfoAsync(
-                packageId, countryCode, language
+            // Arrange.
+            var url = $"{StoreUrl}/api/packagedetails?packageids={packageId}&{GetLocale(countryCode, language)}";
+            var json = SteamResponses.WithId(SteamResponses.Package, packageId);
+
+            // Act.
+            var packageInfo = await CallAsync(
+                url,
+                json,
+                client => client.GetPackageInfoAsync(packageId, countryCode, language)
             );
 
+            // Assert.
             Assert.NotNull(packageInfo);
             Assert.NotNull(packageInfo.Apps);
             Assert.NotNull(packageInfo.Controller);
@@ -161,19 +194,29 @@ namespace SteamWebApiLibTests
             });
         }
 
-        // 440 = Team Fortress 2 AppId
-        // 292030 = The Witcher 3: Wild Hunt AppId
-        // 976310 = Mortal Kombat 11 AppId
+        #endregion
+
+        #region GetReviewsAsync Tests
+
         [Theory]
-        [InlineData(440)]
-        [InlineData(292030)]
-        [InlineData(976310)]
-        public async Task TestGetReviewsInfo(int appId)
+        [InlineData(TeamFortress)]
+        [InlineData(Witcher)]
+        [InlineData(MortalKombat)]
+        public async Task TestGetReviewsInfo(Int32 appId)
         {
-            var reviewsResponse = await _steamApiClient.GetReviewsAsync(
-                new GetReviewsRequest(appId)
+            // Arrange.
+            const String query = "json=1&filter=all&language=all&review_type=all&purchase_type=all";
+            var url = $"{StoreUrl}/appreviews/{appId}?{query}";
+            var request = new GetReviewsRequest(appId);
+
+            // Act.
+            var reviewsResponse = await CallAsync(
+                url,
+                SteamResponses.Reviews,
+                client => client.GetReviewsAsync(request)
             );
 
+            // Assert.
             Assert.NotNull(reviewsResponse);
             Assert.NotNull(reviewsResponse.QuerySummary);
             Assert.NotNull(reviewsResponse.Reviews);
@@ -190,22 +233,31 @@ namespace SteamWebApiLibTests
             });
         }
 
-        // 440 = Team Fortress 2 AppId
-        // 292030 = The Witcher 3: Wild Hunt AppId
-        // 976310 = Mortal Kombat 11 AppId
+        #endregion
+
+        #region GetSteamAppAsync Tests
+
         [Theory]
-        [InlineData(440, _defaulCountryCode, _defaulLanguage)]
-        [InlineData(440, CountryCode.Germany, Language.German)]
-        [InlineData(292030, _defaulCountryCode, _defaulLanguage)]
-        [InlineData(292030, CountryCode.Germany, Language.German)]
-        [InlineData(976310, _defaulCountryCode, _defaulLanguage)]
-        [InlineData(976310, CountryCode.Germany, Language.German)]
-        public async Task TestGetSteamApp(int appId, CountryCode countryCode, Language language)
+        [InlineData(TeamFortress, CountryCode.USA, Language.English)]
+        [InlineData(TeamFortress, CountryCode.Germany, Language.German)]
+        [InlineData(Witcher, CountryCode.USA, Language.English)]
+        [InlineData(Witcher, CountryCode.Germany, Language.German)]
+        [InlineData(MortalKombat, CountryCode.USA, Language.English)]
+        [InlineData(MortalKombat, CountryCode.Germany, Language.German)]
+        public async Task TestGetSteamApp(Int32 appId, CountryCode countryCode, Language language)
         {
-            var steamApp = await _steamApiClient.GetSteamAppAsync(
-                appId, countryCode, language
+            // Arrange.
+            var url = $"{StoreUrl}/api/appdetails?appids={appId}&{GetLocale(countryCode, language)}";
+            var json = SteamResponses.WithId(SteamResponses.AppDetails, appId);
+
+            // Act.
+            var steamApp = await CallAsync(
+                url,
+                json,
+                client => client.GetSteamAppAsync(appId, countryCode, language)
             );
 
+            // Assert.
             Assert.NotNull(steamApp);
             Assert.NotNull(steamApp.AboutTheGame);
             Assert.NotNull(steamApp.Achievements);
@@ -240,5 +292,57 @@ namespace SteamWebApiLibTests
             Assert.NotNull(steamApp.Type);
             Assert.NotNull(steamApp.Website);
         }
+
+        #endregion
+
+        #region Helper Methods
+
+        private static async Task<T> CallAsync<T>(String url, String json, Func<SteamApiClient, Task<T>> call)
+        {
+            var config = new SteamApiConfig
+            {
+                SteamPoweredBaseUrl = ApiUrl,
+                SteamStoreBaseUrl = StoreUrl,
+                RetryAttempts = 0,
+            };
+            var handler = new StubHttpMessageHandler(url, json);
+            using (var client = new SteamApiClient(config, handler))
+            {
+                var result = await call(client);
+                Assert.Equal(1, handler.CallCount);
+                return result;
+            }
+        }
+
+        private static String GetLocale(CountryCode countryCode, Language language)
+        {
+            if (countryCode == CountryCode.USA && language == Language.English)
+            {
+                return "cc=US&l=english";
+            }
+            if (countryCode == CountryCode.Germany && language == Language.German)
+            {
+                return "cc=DE&l=german";
+            }
+            throw new ArgumentException("The test needs an expected query for this country and language.");
+        }
+
+        private static void AssertFeaturedApps(IReadOnlyList<SteamAppInfo> featuredCollection)
+        {
+            Assert.NotEmpty(featuredCollection);
+            Assert.All(featuredCollection, featuredApp =>
+            {
+                Assert.NotNull(featuredApp);
+                Assert.NotNull(featuredApp.Currency);
+                Assert.NotNull(featuredApp.HeaderImage);
+                Assert.True(featuredApp.Id > 0);
+                Assert.NotNull(featuredApp.LargeCapsuleImage);
+                Assert.NotNull(featuredApp.Name);
+                Assert.NotNull(featuredApp.SmallCapsuleImage);
+                Assert.True(featuredApp.Type >= 0);
+            });
+        }
+
+        #endregion
     }
 }
