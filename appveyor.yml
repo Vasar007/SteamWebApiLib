@@ -1,10 +1,11 @@
 version: '{build}'
-image: Visual Studio 2017
+image: Visual Studio 2022
 
 branches:  
   only:
     - master
     - develop
+    - /^vvasilyev\/(bugs|tasks)\/.+/
 
 configuration:
   - Debug
@@ -14,17 +15,33 @@ matrix:
   fast_finish: true
 
 before_build:
-  - cmd: dotnet restore
+  - cmd: dotnet restore SteamWebApiLib.sln -p:NuGetAuditMode=all
 
-build:
-  verbosity: minimal
+build_script:
+  - cmd: dotnet build SteamWebApiLib.sln -c %CONFIGURATION% --no-restore
 
-after_build:
-  - dotnet test
-  - dotnet pack "SteamWebApiLib" -c Release
+test_script:
+  - cmd: set DOTNET_ROLL_FORWARD=Major
+  - cmd: dotnet test SteamWebApiLib.sln -c %CONFIGURATION% --no-build
 
-artifacts:
-  - path: SteamWebApiLib\bin\Release\*.nupkg
+after_test:
+  - cmd: dotnet pack SteamWebApiLib -c Release --no-restore
+
+  # For an approved release, set STEAMWEBAPILIB_PUBLISH to lowercase true in AppVeyor.
+  - ps: |
+      $ErrorActionPreference = 'Stop'
+      if ($env:APPVEYOR_REPO_BRANCH -ceq 'master' -and
+          $env:CONFIGURATION -ceq 'Release' -and
+          $env:STEAMWEBAPILIB_PUBLISH -ceq 'true' -and
+          -not $env:APPVEYOR_PULL_REQUEST_NUMBER) {
+        $packages = @(Get-ChildItem SteamWebApiLib\bin\Release\*.nupkg)
+        if ($packages.Count -eq 0) {
+          throw 'The build produced no NuGet package.'
+        }
+        foreach ($package in $packages) {
+          Push-AppveyorArtifact $package.FullName
+        }
+      }
 
 deploy:  
   - provider: Environment
@@ -32,6 +49,7 @@ deploy:
     on:
       branch: master
       configuration: Release
+      STEAMWEBAPILIB_PUBLISH: 'true'
 
 pull_requests:
     do_not_increment_build_number: true
