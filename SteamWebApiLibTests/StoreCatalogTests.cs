@@ -1,11 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using SteamWebApiLib;
 using SteamWebApiLib.Exceptions;
@@ -13,21 +9,17 @@ using SteamWebApiLib.Models.Requests;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
 using SteamWebApiLibTests.TestCases;
 using Xunit;
+using static SteamWebApiLibTests.Helpers.Stubs.Http.CatalogPages;
 
 namespace SteamWebApiLibTests
 {
     public sealed class StoreCatalogTests
     {
-        internal const String Origin = "https://api.steampowered.com";
-        internal const String CatalogUrl = Origin + "/IStoreService/GetAppList/v1/" +
-            "?include_games=true&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
-        internal const String TestKey = "0123456789abcdef0123456789ABCDEF";
-        internal const Int32 FirstAppId = 5;
+        private const String CatalogUrl = CatalogFixture.CatalogUrl;
+        private const String TestKey = CatalogFixture.TestKey;
 
         private const String KeyHeader = "x-webapi-key";
-        private const String FirstAppName = "Hardware";
         private const String AccentedName = "Café";
-        private static readonly String FirstPage = CreatePage(CreateApp(FirstAppId, FirstAppName), FirstAppId, more: true);
 
         public StoreCatalogTests()
         {
@@ -55,36 +47,24 @@ namespace SteamWebApiLibTests
         public async Task GetAppListAsync_MiddlePageUnavailable_RetriesOnlyThatPage()
         {
             // Arrange.
-            const Int32 gameId = 10;
-            const Int32 dlcId = 20;
-            const Int32 movieId = 30;
-            const String game = "Game";
-            const String dlc = "DLC";
-            const String movie = "Movie";
-            var middleApps = CreateApp(gameId, game) + "," + CreateApp(dlcId, dlc);
-            var middlePage = CreatePage(middleApps, dlcId, more: true);
-            var lastPage = CreatePage(CreateApp(movieId, movie), movieId, more: false);
             var middleUrl = CatalogUrl + "&last_appid=" + FirstAppId;
-            var lastUrl = CatalogUrl + "&last_appid=" + dlcId;
-            var responses = new Queue<HttpResponseMessage>(new[]
-            {
-                StubHttpMessageHandler.Json(FirstPage),
-                new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
-                StubHttpMessageHandler.Json(middlePage),
-                StubHttpMessageHandler.Json(lastPage),
-            });
-            var requests = new List<HttpRequestMessage>();
-            var handler = CreateRecordingHandler(requests, responses.Dequeue);
-
-            using (var client = CreateClient(handler, origin: Origin + ":443/", retries: 1))
+            var lastUrl = CatalogUrl + "&last_appid=" + DlcId;
+            using (var fixture = CatalogFixture.WithMiddlePageRetry(
+                origin: CatalogFixture.Origin + ":443/",
+                retries: 1,
+                failure: HttpStatusCode.ServiceUnavailable,
+                retryBody: Middle
+            ))
             {
                 // Act.
-                var catalog = await client.GetAppListAsync();
+                var catalog = await fixture.Client.GetAppListAsync();
 
                 // Assert.
-                Assert.Equal(new[] { FirstAppId, gameId, dlcId, movieId }, catalog.Apps.Select(app => app.AppId));
-                Assert.Equal(new[] { FirstAppName, game, dlc, movie }, catalog.Apps.Select(app => app.Name));
-                Assert.Empty(responses);
+                Assert.Equal(new[] { FirstAppId, GameId, DlcId, MovieId }, catalog.Apps.Select(app => app.AppId));
+                Assert.Equal(new[] { FirstAppName, Game, Dlc, Movie }, catalog.Apps.Select(app => app.Name));
+                Assert.Equal(0, fixture.RemainingPages);
+                Assert.All(fixture.Responses, AssertDisposed);
+                var requests = fixture.Requests;
                 Assert.Equal(4, requests.Count);
                 Assert.Equal(requests.Count, requests.Distinct().Count());
                 AssertCatalogRequest(requests[0], CatalogUrl);
@@ -99,30 +79,22 @@ namespace SteamWebApiLibTests
         {
             // Arrange.
             const Int32 appId = 440;
-            var bodies = new Queue<String>(new[]
-            {
-                SteamResponses.WithId(SteamResponses.News, appId),
-                SteamResponses.FeaturedCategories,
-            });
-            var requests = new List<HttpRequestMessage>();
-            var catalog = CreateRecordingHandler(requests, () => StubHttpMessageHandler.Json(SteamResponses.AppList));
-            var other = CreateRecordingHandler(requests, () => StubHttpMessageHandler.Json(bodies.Dequeue()));
-            var config = new SteamApiConfig { ApiKey = TestKey };
-
-            using (var client = new SteamApiClient(config, other, catalog))
+            var newsUrl = $"{CatalogFixture.Origin}/ISteamNews/GetNewsForApp/v0002/?format=json&appid={appId}";
+            const String storeUrl = "https://store.steampowered.com/api/featuredcategories";
+            using (var fixture = CatalogFixture.WithNewsAndStore(appId))
             {
                 // Act.
-                await client.GetAppListAsync();
-                await client.GetAppNewsAsync(new GetNewsRequest(appId));
-                await client.GetFeaturedCategoriesAsync();
+                await fixture.Client.GetAppListAsync();
+                await fixture.Client.GetAppNewsAsync(new GetNewsRequest(appId));
+                await fixture.Client.GetFeaturedCategoriesAsync();
 
                 // Assert.
-                Assert.Equal(1, catalog.CallCount);
-                Assert.Equal(2, other.CallCount);
-                Assert.Equal(3, requests.Count);
-                AssertCatalogRequest(requests[0], CatalogUrl);
-                AssertNoKey(requests[1]);
-                AssertNoKey(requests[2]);
+                Assert.Equal(1, fixture.CatalogHandler.CallCount);
+                Assert.Equal(2, fixture.OtherHandler.CallCount);
+                Assert.Equal(3, fixture.Requests.Count);
+                AssertCatalogRequest(fixture.Requests[0], CatalogUrl);
+                AssertNoKey(fixture.Requests[1], newsUrl);
+                AssertNoKey(fixture.Requests[2], storeUrl);
             }
         }
 
@@ -133,15 +105,14 @@ namespace SteamWebApiLibTests
             // Arrange.
             var key = InvalidCatalogConfigurationCases.GetKey(problem);
             var origin = InvalidCatalogConfigurationCases.GetOrigin(problem);
-            var handler = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(SteamResponses.AppList));
-            using (var client = CreateClient(handler, key, origin))
+            using (var fixture = CatalogFixture.WithConfiguration(key, origin))
             {
                 // Act.
-                Func<Task> load = () => client.GetAppListAsync();
+                Func<Task> load = () => fixture.Client.GetAppListAsync();
 
                 // Assert.
                 var error = await Assert.ThrowsAsync<InvalidOperationException>(load);
-                Assert.Equal(0, handler.CallCount);
+                Assert.Equal(0, fixture.CatalogHandler.CallCount);
                 if (!String.IsNullOrWhiteSpace(key))
                 {
                     Assert.DoesNotContain(key, error.ToString());
@@ -155,15 +126,14 @@ namespace SteamWebApiLibTests
         {
             // Arrange.
             var body = InvalidCatalogPageCases.GetBody(problem);
-            var handler = CreateTwoPageHandler(StubHttpMessageHandler.Json(body));
-            using (var client = CreateClient(handler))
+            using (var fixture = CatalogFixture.WithSecondPage(body))
             {
                 // Act.
-                Func<Task> load = () => client.GetAppListAsync();
+                Func<Task> load = () => fixture.Client.GetAppListAsync();
 
                 // Assert.
                 var error = await Assert.ThrowsAsync<SteamApiBadRequestException>(load);
-                Assert.Equal(2, handler.CallCount);
+                Assert.Equal(2, fixture.CatalogHandler.CallCount);
                 Assert.DoesNotContain(TestKey, error.ToString());
             }
         }
@@ -172,19 +142,14 @@ namespace SteamWebApiLibTests
         public async Task GetAppListAsync_DeclaredUtf16_DecodesAccentedName()
         {
             // Arrange.
-            var body = CreateAppList(CreateApp(42, AccentedName));
-            var handler = new StubHttpMessageHandler(request => new HttpResponseMessage
-            {
-                Content = new StringContent(body, Encoding.Unicode, "application/json"),
-            });
-            using (var client = CreateClient(handler))
+            using (var fixture = CatalogFixture.WithUtf16Name(AccentedName))
             {
                 // Act.
-                var catalog = await client.GetAppListAsync();
+                var catalog = await fixture.Client.GetAppListAsync();
 
                 // Assert.
                 Assert.Equal(AccentedName, Assert.Single(catalog.Apps).Name);
-                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(1, fixture.CatalogHandler.CallCount);
             }
         }
 
@@ -194,21 +159,14 @@ namespace SteamWebApiLibTests
         {
             // Arrange.
             const String dateLikeName = "2020-01-01T00:00:00Z";
-            var body = CreateAppList(CreateApp(1, AccentedName) + "," + CreateApp(2, dateLikeName));
-            var handler = new StubHttpMessageHandler(request =>
-            {
-                var content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
-                content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
-                return new HttpResponseMessage { Content = content };
-            });
-            using (var client = CreateClient(handler))
+            using (var fixture = CatalogFixture.WithUtf8Names(contentType, AccentedName, dateLikeName))
             {
                 // Act.
-                var catalog = await client.GetAppListAsync();
+                var catalog = await fixture.Client.GetAppListAsync();
 
                 // Assert.
                 Assert.Equal(new[] { AccentedName, dateLikeName }, catalog.Apps.Select(app => app.Name));
-                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(1, fixture.CatalogHandler.CallCount);
             }
         }
 
@@ -216,17 +174,14 @@ namespace SteamWebApiLibTests
         public async Task GetAppListAsync_PartialSecondPage_RejectsValidJson()
         {
             // Arrange.
-            var partial = StubHttpMessageHandler.Json(SteamResponses.AppList);
-            partial.StatusCode = HttpStatusCode.PartialContent;
-            var handler = CreateTwoPageHandler(partial);
-            using (var client = CreateClient(handler))
+            using (var fixture = CatalogFixture.WithSecondPage(SteamResponses.AppList, HttpStatusCode.PartialContent))
             {
                 // Act.
-                Func<Task> load = () => client.GetAppListAsync();
+                Func<Task> load = () => fixture.Client.GetAppListAsync();
 
                 // Assert.
                 await Assert.ThrowsAsync<HttpRequestException>(load);
-                Assert.Equal(2, handler.CallCount);
+                Assert.Equal(2, fixture.CatalogHandler.CallCount);
             }
         }
 
@@ -234,20 +189,14 @@ namespace SteamWebApiLibTests
         public async Task GetAppListAsync_SecondPageRedirect_FailsWithoutExposingKey()
         {
             // Arrange.
-            var redirect = new HttpResponseMessage(HttpStatusCode.Redirect)
-            {
-                Headers = { Location = new Uri("https://other.invalid/") },
-                ReasonPhrase = TestKey,
-            };
-            var handler = CreateTwoPageHandler(redirect);
-            using (var client = CreateClient(handler))
+            using (var fixture = CatalogFixture.WithSecondPageRedirect("https://other.invalid/", reasonPhrase: TestKey))
             {
                 // Act.
-                Func<Task> load = () => client.GetAppListAsync();
+                Func<Task> load = () => fixture.Client.GetAppListAsync();
 
                 // Assert.
                 var error = await Assert.ThrowsAsync<HttpRequestException>(load);
-                Assert.Equal(2, handler.CallCount);
+                Assert.Equal(2, fixture.CatalogHandler.CallCount);
                 Assert.DoesNotContain(TestKey, error.ToString());
             }
         }
@@ -256,23 +205,15 @@ namespace SteamWebApiLibTests
         public async Task GetAppListAsync_CanceledDuringFirstRequest_StopsBeforeNextPage()
         {
             // Arrange.
-            using (var source = new CancellationTokenSource())
+            using (var fixture = CatalogFixture.CancelDuringFirstRequest())
             {
-                var handler = new StubHttpMessageHandler(request =>
-                {
-                    source.Cancel();
-                    return StubHttpMessageHandler.Json(FirstPage);
-                });
+                // Act.
+                Func<Task> load = () => fixture.Client.GetAppListAsync(fixture.Token);
 
-                using (var client = CreateClient(handler))
-                {
-                    // Act.
-                    Func<Task> load = () => client.GetAppListAsync(source.Token);
-
-                    // Assert.
-                    await Assert.ThrowsAnyAsync<OperationCanceledException>(load);
-                    Assert.Equal(1, handler.CallCount);
-                }
+                // Assert.
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(load);
+                Assert.True(fixture.Token.IsCancellationRequested);
+                Assert.Equal(1, fixture.CatalogHandler.CallCount);
             }
         }
 
@@ -284,76 +225,33 @@ namespace SteamWebApiLibTests
         public async Task Dispose_CalledTwice_StopsCatalogAndStoreRequests()
         {
             // Arrange.
-            var handler = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(SteamResponses.AppList));
-            var catalog = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(SteamResponses.AppList));
-            var client = new SteamApiClient(new SteamApiConfig { ApiKey = TestKey }, handler, catalog);
+            using (var fixture = CatalogFixture.WithSeparateHandlers())
+            {
+                // Act.
+                fixture.Client.Dispose();
+                fixture.Client.Dispose();
 
-            // Act.
-            client.Dispose();
-            client.Dispose();
-
-            // Assert.
-            await Assert.ThrowsAsync<ObjectDisposedException>(() => client.GetAppListAsync());
-            await Assert.ThrowsAsync<ObjectDisposedException>(() => client.GetFeaturedAppsAsync());
-            Assert.Equal(0, handler.CallCount);
-            Assert.Equal(0, catalog.CallCount);
-            Assert.True(handler.IsDisposed);
-            Assert.True(catalog.IsDisposed);
+                // Assert.
+                await Assert.ThrowsAsync<ObjectDisposedException>(() => fixture.Client.GetAppListAsync());
+                await Assert.ThrowsAsync<ObjectDisposedException>(() => fixture.Client.GetFeaturedAppsAsync());
+                Assert.NotSame(fixture.OtherHandler, fixture.CatalogHandler);
+                Assert.Equal(0, fixture.OtherHandler.CallCount);
+                Assert.Equal(0, fixture.CatalogHandler.CallCount);
+                Assert.True(fixture.OtherHandler.IsDisposed);
+                Assert.True(fixture.CatalogHandler.IsDisposed);
+            }
         }
 
         #endregion
 
         #region Helper Methods
 
-        private static SteamApiClient CreateClient(
-            StubHttpMessageHandler handler,
-            String key = TestKey,
-            String origin = Origin,
-            Int32 retries = 0
-        )
+        private static void AssertDisposed(HttpResponseMessage response)
         {
-            var config = new SteamApiConfig
+            var status = response.StatusCode;
+            Assert.Throws<ObjectDisposedException>(() =>
             {
-                ApiKey = key,
-                SteamPoweredBaseUrl = origin,
-                RetryAttempts = retries,
-                RetryBackoffExponent = 0,
-            };
-            return new SteamApiClient(config, handler);
-        }
-
-        private static String CreateApp(Int32 id, String name)
-        {
-            return $@"{{""appid"":{id},""name"":""{name}""}}";
-        }
-
-        private static String CreateAppList(String apps)
-        {
-            return @"{""response"":{""apps"":[" + apps + "]}}";
-        }
-
-        private static String CreatePage(String apps, Int32 lastAppId, Boolean more)
-        {
-            var flag = more ? "true" : "false";
-            return @"{""response"":{""apps"":[" + apps + @"],""have_more_results"":" + flag +
-                @",""last_appid"":" + lastAppId + "}}";
-        }
-
-        private static StubHttpMessageHandler CreateTwoPageHandler(HttpResponseMessage secondPage)
-        {
-            var pages = new Queue<HttpResponseMessage>(new[] { StubHttpMessageHandler.Json(FirstPage), secondPage });
-            return new StubHttpMessageHandler(request => pages.Dequeue());
-        }
-
-        private static StubHttpMessageHandler CreateRecordingHandler(
-            List<HttpRequestMessage> requests,
-            Func<HttpResponseMessage> respond
-        )
-        {
-            return new StubHttpMessageHandler(request =>
-            {
-                requests.Add(request);
-                return respond();
+                response.StatusCode = status;
             });
         }
 
@@ -363,8 +261,9 @@ namespace SteamWebApiLibTests
             Assert.Equal(TestKey, Assert.Single(request.Headers.GetValues(KeyHeader)));
         }
 
-        private static void AssertNoKey(HttpRequestMessage request)
+        private static void AssertNoKey(HttpRequestMessage request, String url)
         {
+            StubHttpMessageHandler.AssertUrl(url, request);
             Assert.False(request.Headers.Contains(KeyHeader));
             Assert.DoesNotContain(TestKey, request.RequestUri.AbsoluteUri);
         }

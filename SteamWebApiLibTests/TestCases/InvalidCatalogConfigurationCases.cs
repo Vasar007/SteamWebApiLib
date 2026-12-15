@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SteamWebApiLibTests.Helpers.Stubs.Http;
 
 namespace SteamWebApiLibTests.TestCases
 {
@@ -19,8 +20,8 @@ namespace SteamWebApiLibTests.TestCases
         private static readonly Dictionary<String, String> InvalidOrigins = new Dictionary<String, String>
         {
             { "Plain HTTP", "http://api.steampowered.com" },
-            { "Different host", StoreCatalogTests.Origin + ".invalid" },
-            { "Different port", StoreCatalogTests.Origin + ":444" },
+            { "Different host", CatalogFixture.Origin + ".invalid" },
+            { "Different port", CatalogFixture.Origin + ":444" },
             { "User in URL", "https://user@api.steampowered.com" },
         };
 
@@ -39,12 +40,12 @@ namespace SteamWebApiLibTests.TestCases
 
         public static String GetKey(String problem)
         {
-            return InvalidKeys.TryGetValue(problem, out var key) ? key : StoreCatalogTests.TestKey;
+            return InvalidKeys.TryGetValue(problem, out var key) ? key : CatalogFixture.TestKey;
         }
 
         public static String GetOrigin(String problem)
         {
-            return InvalidOrigins.TryGetValue(problem, out var origin) ? origin : StoreCatalogTests.Origin;
+            return InvalidOrigins.TryGetValue(problem, out var origin) ? origin : CatalogFixture.Origin;
         }
     }
 }
