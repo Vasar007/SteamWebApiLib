@@ -39,6 +39,30 @@ namespace SteamWebApiLibTests
                     AssertDisposed(first);
                     AssertDisposed(second);
                     AssertDisposed(third);
+                    AssertDisposed(last);
+                }
+            }
+        }
+
+        [Fact]
+        public async Task GetFeaturedAppsAsync_ReturnsTheSuccessfulRetryAndDisposesBothResponses()
+        {
+            // Arrange.
+            using (var first = new HttpResponseMessage(HttpStatusCode.InternalServerError))
+            using (var second = StubHttpMessageHandler.Json(SteamResponses.FeaturedApps))
+            {
+                var replies = new Queue<HttpResponseMessage>(new[] { first, second });
+                var handler = new StubHttpMessageHandler(request => replies.Dequeue());
+                using (var client = CreateClient(handler))
+                {
+                    // Act.
+                    var result = await client.GetFeaturedAppsAsync();
+
+                    // Assert.
+                    Assert.Equal(2, handler.CallCount);
+                    Assert.Equal(300, result.FeaturedWin[0].Id);
+                    AssertDisposed(first);
+                    AssertDisposed(second);
                 }
             }
         }

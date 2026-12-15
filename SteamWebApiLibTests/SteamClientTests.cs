@@ -88,6 +88,8 @@ namespace SteamWebApiLibTests
             {
                 Assert.NotNull(newsItem);
                 Assert.True(newsItem.AppId > 0);
+                Assert.Equal(appId, newsItem.AppId);
+                AssertUtc(new DateTimeOffset(2020, 9, 13, 12, 26, 40, TimeSpan.Zero), newsItem.Date);
                 Assert.NotNull(newsItem.Author);
                 Assert.NotNull(newsItem.Contents);
                 Assert.NotNull(newsItem.FeedLabel);
@@ -129,9 +131,9 @@ namespace SteamWebApiLibTests
             Assert.Equal(featuredAppsCount, featuredApps.FeaturedMac.Length);
             Assert.Equal(featuredAppsCount, featuredApps.FeaturedWin.Length);
 
-            AssertFeaturedApps(featuredApps.FeaturedLinux);
-            AssertFeaturedApps(featuredApps.FeaturedMac);
-            AssertFeaturedApps(featuredApps.FeaturedWin);
+            AssertFeaturedApps(featuredApps.FeaturedLinux, 100);
+            AssertFeaturedApps(featuredApps.FeaturedMac, 200);
+            AssertFeaturedApps(featuredApps.FeaturedWin, 300);
         }
 
         #endregion
@@ -160,10 +162,12 @@ namespace SteamWebApiLibTests
             Assert.NotNull(featuredCategories.TopSellers);
             Assert.NotNull(featuredCategories.TrailerSlideshow);
 
-            AssertFeaturedApps(featuredCategories.ComingSoon.Items);
-            AssertFeaturedApps(featuredCategories.NewReleases.Items);
-            AssertFeaturedApps(featuredCategories.Specials.Items);
-            AssertFeaturedApps(featuredCategories.TopSellers.Items);
+            AssertFeaturedApps(featuredCategories.ComingSoon.Items, 101);
+            AssertFeaturedApps(featuredCategories.NewReleases.Items, 102);
+            AssertFeaturedApps(featuredCategories.Specials.Items, 103);
+            AssertFeaturedApps(featuredCategories.TopSellers.Items, 104);
+            Assert.Equal("Genres", featuredCategories.Genres.Name);
+            Assert.Equal("Trailers", featuredCategories.TrailerSlideshow.Name);
         }
 
         #endregion
@@ -190,6 +194,7 @@ namespace SteamWebApiLibTests
             Assert.NotNull(packageInfo);
             Assert.NotNull(packageInfo.Apps);
             Assert.NotNull(packageInfo.Controller);
+            Assert.True(packageInfo.Controller.FullGamepad);
             Assert.NotNull(packageInfo.Name);
             Assert.NotNull(packageInfo.PageImage);
             Assert.NotNull(packageInfo.Platforms);
@@ -244,6 +249,15 @@ namespace SteamWebApiLibTests
                 Assert.True(review.CommentCount >= 0);
                 Assert.True(review.VotesFunny >= 0);
                 Assert.True(review.VotesUp >= 0);
+                Assert.True(review.VotedUp);
+                Assert.Equal(3, review.VotesUp);
+                Assert.Equal(2, review.VotesFunny);
+                Assert.Equal(1, review.CommentCount);
+                AssertUtc(new DateTimeOffset(2021, 1, 1, 0, 1, 0, TimeSpan.Zero), review.Created);
+                AssertUtc(new DateTimeOffset(2021, 1, 2, 0, 2, 3, TimeSpan.Zero), review.Updated);
+                AssertUtc(new DateTimeOffset(2021, 1, 1, 0, 0, 7, TimeSpan.Zero), review.Author.LastPlayed);
+                Assert.Equal(new TimeSpan(3, 3, 0), review.Author.PlayTimeForever);
+                Assert.Equal(new TimeSpan(0, 47, 0), review.Author.PlayTimeLastTwoWeeks);
             });
         }
 
@@ -291,12 +305,15 @@ namespace SteamWebApiLibTests
             Assert.NotNull(steamApp.PackageGroups);
             Assert.NotNull(steamApp.Packages);
             Assert.NotNull(steamApp.PcRequirements);
+            Assert.Equal("4 GB RAM", steamApp.PcRequirements.Minimum);
+            Assert.Null(steamApp.MacRequirements);
             Assert.NotNull(steamApp.Platforms);
             Assert.NotNull(steamApp.Publishers);
             Assert.NotEmpty(steamApp.Publishers);
             Assert.NotNull(steamApp.Recommendations);
             Assert.NotNull(steamApp.ReleaseDate);
             Assert.True(steamApp.RequiredAge >= 0);
+            Assert.Equal(12, steamApp.RequiredAge);
             Assert.NotNull(steamApp.Screenshots);
             Assert.NotEmpty(steamApp.Screenshots);
             Assert.NotNull(steamApp.ShortDescription);
@@ -304,6 +321,8 @@ namespace SteamWebApiLibTests
             Assert.NotNull(steamApp.SupportedLanguages);
             Assert.NotNull(steamApp.SupportInfo);
             Assert.NotNull(steamApp.Type);
+            Assert.Equal("game", steamApp.Type);
+            Assert.Equal(ControllerSupport.Partial, steamApp.ControllerSupport);
             Assert.NotNull(steamApp.Website);
         }
 
@@ -341,9 +360,16 @@ namespace SteamWebApiLibTests
             throw new ArgumentException("The test needs an expected query for this country and language.");
         }
 
-        private static void AssertFeaturedApps(IReadOnlyList<SteamAppInfo> featuredCollection)
+        private static void AssertUtc(DateTimeOffset expected, DateTimeOffset actual)
+        {
+            Assert.Equal(expected, actual);
+            Assert.Equal(TimeSpan.Zero, actual.Offset);
+        }
+
+        private static void AssertFeaturedApps(IReadOnlyList<SteamAppInfo> featuredCollection, Int32 firstId)
         {
             Assert.NotEmpty(featuredCollection);
+            Assert.Equal(firstId, featuredCollection[0].Id);
             Assert.All(featuredCollection, featuredApp =>
             {
                 Assert.NotNull(featuredApp);
@@ -354,6 +380,10 @@ namespace SteamWebApiLibTests
                 Assert.NotNull(featuredApp.Name);
                 Assert.NotNull(featuredApp.SmallCapsuleImage);
                 Assert.True(featuredApp.Type >= 0);
+                Assert.Equal(1, featuredApp.Type);
+                Assert.Equal(ControllerSupport.Full, featuredApp.ControllerSupport);
+                Assert.Equal(new DateTime(2023, 11, 14, 22, 13, 20, DateTimeKind.Utc), featuredApp.DiscountExpiration);
+                Assert.Equal(DateTimeKind.Utc, featuredApp.DiscountExpiration.Value.Kind);
             });
         }
 

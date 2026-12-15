@@ -15,6 +15,7 @@ namespace SteamWebApiLibTests
     {
         private const Int32 AppId = 42;
         private const String Store = "https://store.invalid";
+        private static readonly String NewsUrl = $"https://api.steampowered.com/ISteamNews/GetNewsForApp/v0002/?format=json&appid={AppId}";
         private static readonly String ReviewsUrl = $"{Store}/appreviews/{AppId}?json=1&filter=all";
         private const String DefaultFilters = "&language=all&review_type=all&purchase_type=all";
 
@@ -40,11 +41,13 @@ namespace SteamWebApiLibTests
         public async Task GetReviewsAsync_EscapesLanguageWithoutLosingLaterFilters()
         {
             // Arrange.
-            var url = ReviewsUrl + "&language=english%23extra%26x%3D1&review_type=positive&purchase_type=all";
+            const Int32 days = 14;
+            var url = ReviewsUrl + $"&language=english%23extra%26x%3D1&review_type=positive&purchase_type=all&day_range={days}";
             var request = new GetReviewsRequest(AppId)
             {
                 Language = "english#extra&x=1",
                 ReviewType = ReviewType.Positive,
+                DayRange = days,
             };
 
             // Act & Assert.
@@ -105,13 +108,35 @@ namespace SteamWebApiLibTests
 
         #region GetAppNewsAsync Tests
 
+        [Fact]
+        public async Task GetAppNewsAsync_SendsCountAndUnixEndDateWithoutLength()
+        {
+            // Arrange.
+            const Int32 count = 7;
+            var request = new GetNewsRequest(AppId)
+            {
+                Count = count,
+                EndDate = new DateTimeOffset(2021, 1, 1, 2, 0, 5, TimeSpan.FromHours(2)),
+            };
+            var url = NewsUrl + $"&count={count}&enddate=1609459205";
+            var handler = new StubHttpMessageHandler(url, SteamResponses.WithId(SteamResponses.News, AppId));
+            using (var client = new SteamApiClient(null, handler))
+            {
+                // Act.
+                var news = await client.GetAppNewsAsync(request);
+
+                // Assert.
+                Assert.Equal(1, handler.CallCount);
+                Assert.Equal("New map", Assert.Single(news.NewsItems).Title);
+            }
+        }
+
         [Theory]
         [ClassData(typeof(NewsLengths))]
         public async Task GetAppNewsAsync_IncludesExplicitLengthAlongsideCount(Int32 length)
         {
             // Arrange.
-            var url = $"https://api.steampowered.com/ISteamNews/GetNewsForApp/v0002/?format=json&appid={AppId}" +
-                $"&count=1&maxlength={length}";
+            var url = NewsUrl + $"&count=1&maxlength={length}";
             var request = new GetNewsRequest(AppId) { Count = 1, MaxLength = length };
             var body = SteamResponses.WithId(SteamResponses.News, AppId);
 
@@ -122,6 +147,36 @@ namespace SteamWebApiLibTests
         #endregion
 
         #region Store Requests
+
+        [Fact]
+        public async Task StoreRequests_CountryOnlyOverloadsSendCountryWithoutLanguage()
+        {
+            // Arrange.
+            const CountryCode country = CountryCode.Czechia;
+            const String query = "cc=CZ";
+
+            // Act & Assert.
+            await AssertRequestAsync(
+                $"{Store}/api/appdetails?appids={AppId}&{query}",
+                SteamResponses.WithId(SteamResponses.AppDetails, AppId),
+                client => client.GetSteamAppAsync(AppId, country)
+            );
+            await AssertRequestAsync(
+                $"{Store}/api/packagedetails?packageids={AppId}&{query}",
+                SteamResponses.WithId(SteamResponses.Package, AppId),
+                client => client.GetPackageInfoAsync(AppId, country)
+            );
+            await AssertRequestAsync(
+                $"{Store}/api/featured?{query}",
+                SteamResponses.FeaturedApps,
+                client => client.GetFeaturedAppsAsync(country)
+            );
+            await AssertRequestAsync(
+                $"{Store}/api/featuredcategories?{query}",
+                SteamResponses.FeaturedCategories,
+                client => client.GetFeaturedCategoriesAsync(country)
+            );
+        }
 
         [Fact]
         public async Task GetSteamAppAsync_DefaultStoreUsesHttps()

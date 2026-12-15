@@ -214,6 +214,27 @@ namespace SteamWebApiLibTests
 
         #endregion
 
+        #region Dispose Tests
+
+        [Fact]
+        public async Task Dispose_StopsBothCatalogAndStoreRequests()
+        {
+            // Arrange.
+            var handler = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(SteamResponses.AppList));
+            var client = CreateClient(handler);
+
+            // Act.
+            client.Dispose();
+            client.Dispose();
+
+            // Assert.
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => client.GetAppListAsync());
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => client.GetFeaturedAppsAsync());
+            Assert.Equal(0, handler.CallCount);
+        }
+
+        #endregion
+
         #region Helper Methods
 
         private static SteamApiClient CreateClient(
@@ -264,6 +285,12 @@ namespace SteamWebApiLibTests
             {
                 const String apps = @"""apps"":[{""appid"":10,""name"":""Game""}]";
                 Add(new Object[] { @"{""error"":""Unavailable""}" });
+                Add(new Object[] { @"{""error"":""Unavailable"",""response"":{" + apps + "}}" });
+                Add(new Object[] { @"{""response"":{""error"":""Unavailable""," + apps + "}}" });
+                Add(new Object[] { @"{""response"":{""last_appid"":-1," + apps + "}}" });
+                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":""10"",""name"":""Game""}]}}" });
+                // An unchecked Int32 cast turns this ID into the valid next ID 10.
+                Add(new Object[] { @"{""response"":{""apps"":[{""appid"":4294967306,""name"":""Game""}]}}" });
                 Add(new Object[] { @"{""response"":{}}" });
                 Add(new Object[] { @"{""response"":{""apps"":[]," + apps + @"}}" });
                 Add(new Object[] { @"{""response"":{" + apps + @"}} {}" });
