@@ -5,14 +5,27 @@ namespace SteamWebApiLibTests.TestCases
 {
     internal sealed class InvalidDetailsCases : List<Object[]>
     {
+        private static readonly Dictionary<String, String> Responses = new Dictionary<String, String>
+        {
+            { "Wrong response ID", @"{""7"":{""success"":true,""data"":{""steam_appid"":$id,""name"":""Other""}}}" },
+            { "Missing success flag", @"{""$id"":{""data"":{""steam_appid"":$id,""name"":""Requested""}}}" },
+            { "Missing data", @"{""$id"":{""success"":true}}" },
+            { "Null data", @"{""$id"":{""success"":true,""data"":null}}" },
+            { "Failure with array data", @"{""$id"":{""success"":false,""data"":[]}}" },
+            { "Numeric success flag", @"{""$id"":{""success"":2,""data"":{""steam_appid"":$id}}}" }
+        };
+
         public InvalidDetailsCases()
         {
-            Add(new Object[] { @"{""7"":{""success"":true,""data"":{""steam_appid"":$id,""name"":""Other""}}}" });
-            Add(new Object[] { @"{""$id"":{""data"":{""steam_appid"":$id,""name"":""Requested""}}}" });
-            Add(new Object[] { @"{""$id"":{""success"":true}}" });
-            Add(new Object[] { @"{""$id"":{""success"":true,""data"":null}}" });
-            Add(new Object[] { @"{""$id"":{""success"":false,""data"":[]}}" });
-            Add(new Object[] { @"{""$id"":{""success"":2,""data"":{""steam_appid"":$id}}}" });
+            foreach (var problem in Responses.Keys)
+            {
+                Add(new Object[] { problem });
+            }
+        }
+
+        public static String GetBody(String problem)
+        {
+            return Responses[problem];
         }
     }
 }

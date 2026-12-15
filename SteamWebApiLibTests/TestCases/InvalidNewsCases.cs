@@ -5,11 +5,24 @@ namespace SteamWebApiLibTests.TestCases
 {
     internal sealed class InvalidNewsCases : List<Object[]>
     {
+        private static readonly Dictionary<String, String> Responses = new Dictionary<String, String>
+        {
+            { "Missing news object", @"{""other"":{""appid"":$id,""newsitems"":[]}}" },
+            { "Wrong news app ID", @"{""appnews"":{""appid"":7,""newsitems"":[]}}" },
+            { "Missing news items", @"{""appnews"":{""appid"":$id}}" }
+        };
+
         public InvalidNewsCases()
         {
-            Add(new Object[] { @"{""other"":{""appid"":$id,""newsitems"":[]}}" });
-            Add(new Object[] { @"{""appnews"":{""appid"":7,""newsitems"":[]}}" });
-            Add(new Object[] { @"{""appnews"":{""appid"":$id}}" });
+            foreach (var problem in Responses.Keys)
+            {
+                Add(new Object[] { problem });
+            }
+        }
+
+        public static String GetBody(String problem)
+        {
+            return Responses[problem];
         }
     }
 }

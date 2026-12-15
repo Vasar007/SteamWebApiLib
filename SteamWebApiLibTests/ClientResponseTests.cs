@@ -61,9 +61,12 @@ namespace SteamWebApiLibTests
 
         [Theory]
         [ClassData(typeof(InvalidDetailsCases))]
-        public async Task GetSteamAppAsync_InvalidDetails_ThrowsBadRequest(String body)
+        public async Task GetSteamAppAsync_InvalidDetails_ThrowsBadRequest(String problem)
         {
-            // Arrange, Act & Assert.
+            // Arrange.
+            var body = InvalidDetailsCases.GetBody(problem);
+
+            // Act & Assert.
             await AssertBadReplyAsync(AppUrl, body, client => client.GetSteamAppAsync(RequestedId));
         }
 
@@ -94,9 +97,12 @@ namespace SteamWebApiLibTests
 
         [Theory]
         [ClassData(typeof(InvalidDetailsCases))]
-        public async Task GetPackageInfoAsync_InvalidDetails_ThrowsBadRequest(String body)
+        public async Task GetPackageInfoAsync_InvalidDetails_ThrowsBadRequest(String problem)
         {
-            // Arrange, Act & Assert.
+            // Arrange.
+            var body = InvalidDetailsCases.GetBody(problem);
+
+            // Act & Assert.
             await AssertBadReplyAsync(PackageUrl, body, client => client.GetPackageInfoAsync(RequestedId));
         }
 
@@ -149,9 +155,10 @@ namespace SteamWebApiLibTests
 
         [Theory]
         [ClassData(typeof(InvalidNewsCases))]
-        public async Task GetAppNewsAsync_MissingOrMismatchedNews_ThrowsBadRequest(String body)
+        public async Task GetAppNewsAsync_MissingOrMismatchedNews_ThrowsBadRequest(String problem)
         {
             // Arrange.
+            var body = InvalidNewsCases.GetBody(problem);
             var request = new GetNewsRequest(RequestedId);
 
             // Act & Assert.
@@ -164,9 +171,10 @@ namespace SteamWebApiLibTests
 
         [Theory]
         [ClassData(typeof(InvalidReviewsCases))]
-        public async Task GetReviewsAsync_MissingSuccessOrReviews_ThrowsBadRequest(String body)
+        public async Task GetReviewsAsync_MissingSuccessOrReviews_ThrowsBadRequest(String problem)
         {
             // Arrange.
+            var body = InvalidReviewsCases.GetBody(problem);
             var request = new GetReviewsRequest(RequestedId);
 
             // Act & Assert.
