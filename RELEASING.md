@@ -97,7 +97,7 @@ Keep permanent keys out of GitHub and the repository.
 After a timeout, wait for NuGet to index the packages.
 If the build and inspection passed, rerun only the failed publish job with its original artifacts.
 After an upload, do not select **Re-run all jobs**. A new build can change the package contents.
-The job uploads each library before its symbols. It verifies both files
+The job uploads the library before its symbols. It verifies both files
 separately. If only the symbols are missing, the retry sends only the
 `.snupkg`. Allow time for the symbol server to index the PDB.
 If the contents differ, stop and investigate. Never move a published tag or reuse a version for a different build.

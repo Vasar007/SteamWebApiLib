@@ -8,6 +8,7 @@ using System.Text.Json;
 
 var folder = args.Single();
 var commit = Git("rev-parse", "HEAD").Single();
+var repository = Environment.GetEnvironmentVariable("GITHUB_REPOSITORY") ?? "Vasar007/SteamWebApiLib";
 var tracked = Git("ls-tree", "-r", "HEAD").ToDictionary(line => line.Split('\t')[1],
     line => line.Split('\t')[0].Split(' ')[2]);
 var sourceLink = new Guid("cc110556-a091-4d38-9fec-25ab9a351a6a");
@@ -52,7 +53,8 @@ foreach (var path in packages)
         .Single(info => reader.GetGuid(info.Kind) == sourceLink);
     using var json = JsonDocument.Parse(reader.GetBlobBytes(link.Value));
     var url = json.RootElement.GetProperty("documents").GetProperty("/_/*").GetString();
-    if (url != $"https://raw.githubusercontent.com/Vasar007/SteamWebApiLib/{commit}/*")
+    if (!string.Equals(url, $"https://raw.githubusercontent.com/{repository}/{commit}/*",
+            StringComparison.OrdinalIgnoreCase))
         throw new InvalidDataException($"Wrong Source Link mapping in {pdb.Name}: {url}");
 
     int count = 0;

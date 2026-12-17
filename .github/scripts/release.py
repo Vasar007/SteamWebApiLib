@@ -16,7 +16,7 @@ PACKAGES = ("SteamWebApiLib",)
 def inspect_packages(version, commit, folder=Path("packages")):
     paths = [
         (name, folder / f"{name}.{version}.{suffix}")
-        for name in PACKAGES for suffix in ("nupkg", "snupkg")
+        for suffix in ("nupkg", "snupkg") for name in PACKAGES
     ]
     if set(folder.iterdir()) != {path for _, path in paths}:
         raise SystemExit("Expected one package and one symbol package for each library.")

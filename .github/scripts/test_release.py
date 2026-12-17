@@ -1,4 +1,5 @@
 """Exercise release recovery with actual build outputs and no network access."""
+import io
 import os
 from pathlib import Path
 import shutil
@@ -35,6 +36,28 @@ class PackageTests(unittest.TestCase):
         shutil.copyfile(self.library, self.symbols)
         with self.assertRaisesRegex(SystemExit, "Wrong package type"):
             self.inspect()
+
+    @patch("release.urlopen")
+    def test_existing_symbols_differ(self, urlopen):
+        urlopen.return_value = io.BytesIO(self.library.read_bytes())
+        with self.assertRaisesRegex(SystemExit, "different contents"):
+            release.published(self.symbols, self.version, release.PACKAGES[0])
+
+    @patch.dict(os.environ, NUGET_API_KEY="test")
+    @patch("release.time.sleep")
+    @patch("release.subprocess.run")
+    @patch("release.published")
+    def test_slow_symbols_do_not_block_libraries(self, published, run, sleep):
+        paths, _ = self.inspect()
+        run.return_value.returncode = 0
+        published.side_effect = lambda path, *_: run.called and path.suffix == ".nupkg"
+        with self.assertRaisesRegex(SystemExit, "did not index"):
+            release.publish(paths, self.version)
+        uploads = [Path(call.args[0][3]) for call in run.call_args_list]
+        expected = [self.folder / f"{name}.{self.version}.nupkg" for name in release.PACKAGES]
+        self.assertEqual(uploads, [*expected, self.symbols])
+        for call in run.call_args_list[:-1]:
+            self.assertIn("--no-symbols", call.args[0])
 
     @patch.dict(os.environ, NUGET_API_KEY="test")
     @patch("release.time.sleep")
