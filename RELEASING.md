@@ -4,6 +4,7 @@ Download a test package from a pull request. Only a published stable
 GitHub release can send a package to NuGet.
 
 - [Follow a build](#follow-a-build)
+- [Debug a package](#debug-a-package)
 - [Set up the publisher](#set-up-the-publisher)
 - [Publish a stable version](#publish-a-stable-version)
 - [Recover a failed upload](#recover-a-failed-upload)
@@ -14,11 +15,11 @@ GitHub release can send a package to NuGet.
 flowchart TD
     PR["Pull request to master or push to master"] --> CI["Build and test"]
     PR --> Scan["CodeQL for C#"]
-    CI --> Artifact["Download packages from the run"]
+    CI --> Artifact["Download .nupkg and .snupkg files"]
     Release["Published stable release"] --> Gate{"Tag at master HEAD and build passed?"}
     Gate -->|No| Stop["Stop before login"]
     Gate -->|Yes| Rebuild["Build and test the tag"]
-    Rebuild --> Inspect{"Package matches version and commit?"}
+    Rebuild --> Inspect{"Package and symbols valid?"}
     Inspect -->|No| Stop
     Inspect -->|Yes| Login["NuGet login via OpenID Connect"]
     Login --> Upload["Push SteamWebApiLib if missing"]
@@ -45,6 +46,27 @@ Keep the full Git history for local builds.
 [release]: .github/workflows/release.yml
 [inspect]: .github/scripts/release.py
 [tests]: README.md#run-the-offline-tests
+
+## Debug a package
+
+Each Release build produces two files per package ID. Install the
+`.nupkg` as usual. The matching `.snupkg` holds the portable PDB.
+The library DLL contains no embedded PDB.
+
+1. In Visual Studio, open **Tools → Options → Debugging → Symbols**.
+   Add the [NuGet symbol server](https://learn.microsoft.com/nuget/create-packages/symbol-packages-snupkg#nugetorg-symbol-server)
+   at `https://symbols.nuget.org/download/symbols`.
+2. Under **Debugging → General**, enable Source Link and clear
+   **Enable Just My Code**. Step into a client method.
+   Source Link opens the file at the commit that produced the DLL.
+3. If the debugger skips the call, open **Debug → Windows → Modules**.
+   Check the symbol load information for `SteamWebApiLib.dll`.
+   Release optimizations can remove local variables or inline a method.
+
+For an unpublished build, extract `lib/net10.0` from the matching
+`.snupkg` in the same artifact. Add that local PDB directory to the
+debugger's symbol locations. The [build check](.github/scripts/VerifySymbols.cs)
+compares the DLL, PDB and tracked sources with the Git commit.
 
 ## Set up the publisher
 
@@ -75,5 +97,7 @@ Keep permanent keys out of GitHub and the repository.
 After a timeout, wait for NuGet to index the packages.
 If the build and inspection passed, rerun only the failed publish job with its original artifacts.
 After an upload, do not select **Re-run all jobs**. A new build can change the package contents.
-The job compares existing package contents and skips matching uploads.
+The job uploads the library before its symbols. It verifies both files
+separately. If only the symbols are missing, the retry sends only the
+`.snupkg`. Allow time for the symbol server to index the PDB.
 If the contents differ, stop and investigate. Never move a published tag or reuse a version for a different build.
