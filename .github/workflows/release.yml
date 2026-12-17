@@ -29,7 +29,7 @@ jobs:
             exit 1
           }
           repo="repos/$GITHUB_REPOSITORY"
-          tag=$(gh api "$repo/commits/tags/$GITHUB_REF_NAME" --jq .sha)
+          tag=$(gh api "$repo/commits/$GITHUB_REF" --jq .sha)
           master=$(gh api "$repo/branches/master" --jq .commit.sha)
           [[ $tag == "$GITHUB_SHA" && $master == "$GITHUB_SHA" ]] || {
             echo "::error::The tag, release and master must point to the same commit."
@@ -85,7 +85,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$GITHUB_REF_NAME" --jq .sha)
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF" --jq .sha)
           test "$tag" = "$GITHUB_SHA"
       - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         id: login

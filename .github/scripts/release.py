@@ -13,13 +13,16 @@ from zipfile import ZipFile
 PACKAGES = ("SteamWebApiLib",)
 
 
-def inspect_packages(version, commit):
-    paths = {name: Path("packages") / f"{name}.{version}.nupkg" for name in PACKAGES}
-    if set(Path("packages").iterdir()) != set(paths.values()):
-        raise SystemExit(f"Expected only {list(paths.values())}")
+def inspect_packages(version, commit, folder=Path("packages")):
+    paths = [
+        (name, folder / f"{name}.{version}.{suffix}")
+        for name in PACKAGES for suffix in ("nupkg", "snupkg")
+    ]
+    if set(folder.iterdir()) != {path for _, path in paths}:
+        raise SystemExit("Expected one package and one symbol package for each library.")
 
     digest = hashlib.sha256()
-    for name, path in paths.items():
+    for name, path in paths:
         with ZipFile(path) as archive:
             manifest, = (item for item in archive.namelist() if item.endswith(".nuspec"))
             metadata = ET.fromstring(archive.read(manifest)).find("{*}metadata")
@@ -28,6 +31,9 @@ def inspect_packages(version, commit):
             repository = metadata.find("{*}repository")
             if repository is None or repository.get("commit") != commit:
                 raise SystemExit(f"Wrong source commit in {path}")
+            symbols = metadata.find(".//{*}packageType[@name='SymbolsPackage']") is not None
+            if symbols != (path.suffix == ".snupkg"):
+                raise SystemExit(f"Wrong package type in {path}")
         checksum = hashlib.sha256(path.read_bytes()).hexdigest()
         print(f"{checksum}  {path}")
         digest.update(checksum.encode())
@@ -44,7 +50,10 @@ def contents(package):
 
 
 def published(path, version, name):
-    url = f"https://api.nuget.org/v3-flatcontainer/{name}/{version}/{path.name}".lower()
+    if path.suffix == ".snupkg":
+        url = f"https://www.nuget.org/api/v2/symbolpackage/{name}/{version}"
+    else:
+        url = f"https://api.nuget.org/v3-flatcontainer/{name}/{version}/{path.name}".lower()
     try:
         with urlopen(url, timeout=30) as response:
             remote = io.BytesIO(response.read())
@@ -59,16 +68,20 @@ def published(path, version, name):
 
 
 def publish(paths, version):
-    missing = {name: path for name, path in paths.items() if not published(path, version, name)}
-    for name, path in missing.items():
+    # Check every existing version before writing anything. A retry can repair
+    # a missing symbol upload without resending the main package.
+    missing = [(name, path) for name, path in paths if not published(path, version, name)]
+    for name, path in missing:
+        options = ["--no-symbols"] if path.suffix == ".nupkg" else []
         result = subprocess.run([
             "dotnet", "nuget", "push", str(path),
+            *options,
             "--source", "https://api.nuget.org/v3/index.json",
             "--api-key", os.environ["NUGET_API_KEY"],
         ])
         if result.returncode:
             raise SystemExit(f"Push failed for {path.name}. Wait for indexing and inspect NuGet before a retry.")
-        for _ in range(60):
+        for _ in range(30):
             time.sleep(10)
             try:
                 if published(path, version, name):
