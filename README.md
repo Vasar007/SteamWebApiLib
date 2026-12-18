@@ -1,6 +1,6 @@
 # SteamWebApiLib
 
-[![Stable NuGet version][version]][gallery] [![Build on master][build]][ci]
+[![NuGet version]][gallery] [![Build on master]][ci] [![CodeQL on master]][scan]
 
 SteamWebApiLib lets a .NET app look up Steam games, packages, news and
 reviews. You can fetch store details without an API key.
@@ -111,11 +111,13 @@ See the [library project][project]
 for dependency versions. Newtonsoft.Json is © 2007 James Newton-King
 and uses the [MIT license][mit].
 
-[version]: https://img.shields.io/nuget/v/SteamWebApiLib.svg
-[build]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/build.yml/badge.svg?branch=master
+[nuget version]: https://img.shields.io/nuget/v/SteamWebApiLib.svg
+[build on master]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/build.yml/badge.svg?branch=master
+[codeql on master]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/codeql-analysis.yml/badge.svg?branch=master
 [gallery]: https://www.nuget.org/packages/SteamWebApiLib
 [nuget]: https://www.nuget.org/packages/SteamWebApiLib/1.1.0
 [ci]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/build.yml?query=branch%3Amaster
+[scan]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/codeql-analysis.yml?query=branch%3Amaster
 [project]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamWebApiLib.csproj
 [client]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamApiClient.cs
 [config]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamApiConfig.cs
