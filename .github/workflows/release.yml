@@ -13,21 +13,30 @@ concurrency:
 
 jobs:
   validate:
-    if: ${{ !github.event.release.prerelease && !github.event.release.draft }}
+    if: ${{ !github.event.release.draft }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
     steps:
-      - name: Require a stable tag at the last successful master build
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/nuget-tools
+      - name: Match the published release to a unique Git tag
+        run: |
+          PYTHONPATH=.tools python3 -B - <<'PY'
+          import os
+          from Sources.NuGet.release_context import release_version
+
+          print(release_version(os.environ["GITHUB_SHA"]))
+          PY
+      - name: Require a tag at the last successful master build
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [[ $GITHUB_REF =~ ^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
-            echo "::error::Use a stable tag such as v1.2.3."
-            exit 1
-          }
           repo="repos/$GITHUB_REPOSITORY"
           tag=$(gh api "$repo/commits/$GITHUB_REF" --jq .sha)
           master=$(gh api "$repo/branches/master" --jq .commit.sha)
@@ -54,14 +63,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/nuget-tools
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: packages
           path: packages
       - name: Inspect package IDs, versions and source commit
         id: inspect
-        run: python3 .github/scripts/release.py
+        run: python3 -B .tools/Sources/NuGet/release.py --package SteamWebApiLib
 
   publish:
     needs: inspect
@@ -69,11 +80,14 @@ jobs:
     environment: nuget
     permissions:
       contents: read
+      actions: read
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/nuget-tools
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
@@ -81,6 +95,27 @@ jobs:
         with:
           name: packages
           path: packages
+      - name: Download journals from this run
+        if: github.run_attempt != '1'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: nuget-publish-*
+          path: ${{ runner.temp }}/journals
+          merge-multiple: true
+      - name: Restore the last journal and collect evidence for skipped steps
+        if: github.run_attempt != '1'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for ((i=GITHUB_RUN_ATTEMPT-1; i>0; i--)); do
+            journal="nuget-publish-$i.jsonl"
+            if [[ -f "$RUNNER_TEMP/journals/$journal" ]]; then
+              cp "$RUNNER_TEMP/journals/$journal" "$journal"
+              break
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$i/jobs?per_page=100" > "$RUNNER_TEMP/jobs-$i.json"
+          done
       - name: Confirm the tag still points to the release commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,7 +127,21 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }}
       - name: Publish missing packages
+        shell: bash
         env:
           PACKAGE_DIGEST: ${{ needs.inspect.outputs.digest }}
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: python3 .github/scripts/release.py --publish
+        run: |
+          skipped=()
+          for ((i=GITHUB_RUN_ATTEMPT-1; i>0; i--)); do
+            [[ -f "$RUNNER_TEMP/jobs-$i.json" ]] || break
+            skipped+=(--skipped-jobs "$RUNNER_TEMP/jobs-$i.json")
+          done
+          python3 -B .tools/Sources/NuGet/release.py --package SteamWebApiLib --publish "${skipped[@]}"
+      - name: Save this attempt's journal
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuget-publish-${{ github.run_attempt }}
+          path: nuget-publish-${{ github.run_attempt }}.jsonl
+          if-no-files-found: ignore

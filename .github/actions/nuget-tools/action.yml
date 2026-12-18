@@ -1,0 +1,15 @@
+name: Fetch the NuGet release tools
+description: Use one reviewed revision for builds, inspection and publication.
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: Vasar007/Vtilities
+        ref: 2fbe22d1dd1202f17ce1f2ca0c10355a5f514dce
+        path: .tools
+        persist-credentials: false
+        sparse-checkout-cone-mode: false
+        sparse-checkout: |
+          /Sources/NuGet/
+          /Tests/nuget_*_test.py
