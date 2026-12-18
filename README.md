@@ -99,9 +99,12 @@ version or recover a failed upload.
 
 ## License and credits
 
-[![Apache License 2.0](https://img.shields.io/github/license/Vasar007/SteamWebApiLib)](https://github.com/Vasar007/SteamWebApiLib/blob/master/LICENSE)
+[![Apache License 2.0][license-badge]][license] [![FOSSA Status][fossa]][report]
 
-[FOSSA report](https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib)
+[license-badge]: https://img.shields.io/github/license/Vasar007/SteamWebApiLib
+[license]: https://github.com/Vasar007/SteamWebApiLib/blob/master/LICENSE
+[fossa]: https://app.fossa.io/api/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib.svg?type=shield
+[report]: https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib?ref=badge_shield
 
 The project draws on [SteamStorefrontAPI] and [Narochno.Steam].
 See the [library project][project]
