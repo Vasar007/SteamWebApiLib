@@ -1,7 +1,6 @@
 # SteamWebApiLib
 
-[![NuGet](https://img.shields.io/nuget/v/SteamWebApiLib.svg)][gallery]
-[![Build](https://github.com/Vasar007/SteamWebApiLib/actions/workflows/build.yml/badge.svg?branch=master)][ci]
+[![NuGet version]][gallery] [![Build on master]][ci] [![CodeQL on master]][scan]
 
 SteamWebApiLib lets a .NET app look up Steam games, packages, news and
 reviews. You can fetch store details without an API key.
@@ -100,16 +99,25 @@ version or recover a failed upload.
 
 ## License and credits
 
-See the [Apache 2.0 license](https://github.com/Vasar007/SteamWebApiLib/blob/master/LICENSE). The project draws on
-[SteamStorefrontAPI] and [Narochno.Steam]. See the [library project][project]
+[![Apache License 2.0][license-badge]][license] [![FOSSA Status][fossa]][report]
+
+[license-badge]: https://img.shields.io/github/license/Vasar007/SteamWebApiLib
+[license]: https://github.com/Vasar007/SteamWebApiLib/blob/master/LICENSE
+[fossa]: https://app.fossa.io/api/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib.svg?type=shield
+[report]: https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib?ref=badge_shield
+
+The project draws on [SteamStorefrontAPI] and [Narochno.Steam].
+See the [library project][project]
 for dependency versions. Newtonsoft.Json is © 2007 James Newton-King
 and uses the [MIT license][mit].
 
-[![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FSteamWebApiLib?ref=badge_shield)
-
+[nuget version]: https://img.shields.io/nuget/v/SteamWebApiLib.svg
+[build on master]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/build.yml/badge.svg?branch=master
+[codeql on master]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/codeql-analysis.yml/badge.svg?branch=master
 [gallery]: https://www.nuget.org/packages/SteamWebApiLib
 [nuget]: https://www.nuget.org/packages/SteamWebApiLib/1.1.0
-[ci]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/build.yml
+[ci]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/build.yml?query=branch%3Amaster
+[scan]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/codeql-analysis.yml?query=branch%3Amaster
 [project]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamWebApiLib.csproj
 [client]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamApiClient.cs
 [config]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamApiConfig.cs
