@@ -331,3 +331,6 @@ ASALocalRun/
 
 # User defined section
 *.xml
+
+# Local copy of the pinned release tools
+/.tools/

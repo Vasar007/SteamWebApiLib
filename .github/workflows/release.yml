@@ -26,7 +26,7 @@ jobs:
       - uses: ./.github/actions/nuget-tools
       - name: Match the published release to a unique Git tag
         run: |
-          PYTHONPATH=.tools python3 -B - <<'PY'
+          PYTHONPATH=.tools python3 -P -B - <<'PY'
           import os
           from Sources.NuGet.release_context import release_version
 

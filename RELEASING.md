@@ -48,9 +48,9 @@ Review changes to the pin in a pull request. Run the offline tests and compare t
 [scan]: .github/workflows/codeql-analysis.yml
 [release]: .github/workflows/release.yml
 [tools]: .github/actions/nuget-tools/action.yml
-[guide]: https://github.com/Vasar007/Vtilities/blob/2fbe22d1dd1202f17ce1f2ca0c10355a5f514dce/Docs/Vtilities%20-%20NuGet.md
-[inspect]: https://github.com/Vasar007/Vtilities/blob/2fbe22d1dd1202f17ce1f2ca0c10355a5f514dce/Sources/NuGet/release.py
-[symbols]: https://github.com/Vasar007/Vtilities/blob/2fbe22d1dd1202f17ce1f2ca0c10355a5f514dce/Sources/NuGet/VerifySymbols.cs
+[guide]: https://github.com/Vasar007/Vtilities/blob/e216df01c70068176bd4edb887c7368a2a094d28/Docs/Vtilities%20-%20NuGet.md
+[inspect]: https://github.com/Vasar007/Vtilities/blob/e216df01c70068176bd4edb887c7368a2a094d28/Sources/NuGet/release.py
+[symbols]: https://github.com/Vasar007/Vtilities/blob/e216df01c70068176bd4edb887c7368a2a094d28/Sources/NuGet/VerifySymbols.cs
 [tests]: README.md#run-the-offline-tests
 
 ## Debug a package
@@ -108,12 +108,13 @@ Publishing a draft triggers the workflow for either release type.
 
 The workflow sends the library before its separate symbol package.
 NuGet can accept an upload before the index returns it. The tool waits up to 15 minutes per group.
-Each attempt saves its upload history in a `nuget-publish-N` artifact.
+Each publish attempt saves its upload history in a `nuget-publish-N` artifact.
 
 1. If publication fails, keep the original packages and journals. Wait for indexing.
 2. Rerun only the failed `publish` job in the same run. It restores the journal and gets a fresh key.
    It compares the archives and sends only missing files without a prior attempt.
-   A skipped upload step needs evidence from GitHub. A skipped job alone does not establish that the step never ran.
+   Do not select **Re-run all jobs** after an upload. A rebuild can change the packages.
+   GitHub must report the upload step as skipped or the entire job as skipped with an empty step list.
    See [journal recovery][guide].
 3. If contents differ or the journal cannot establish the previous state, stop and investigate.
    Never edit the journal, rebuild a partial release, move a published tag or start a new run to bypass the journal.

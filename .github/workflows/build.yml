@@ -59,7 +59,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.configuration == 'Release'
         shell: bash
         run: |
-          PYTHONPATH=.tools python3 -B - <<'PY'
+          PYTHONPATH=.tools python3 -P -B - <<'PY'
           import os
           from pathlib import Path
           from Sources.NuGet.release import inspect_packages
