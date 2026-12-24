@@ -1,4 +1,5 @@
 using System;
+using System.Net.Http;
 using System.Threading.Tasks;
 using SteamWebApiLib;
 
@@ -59,6 +60,20 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
                 HeadersReady = headersReady ?? Task.CompletedTask,
             };
             return new SteamClientFixture(StubHttpMessageHandler.Unexpected(), catalog, catalog, config);
+        }
+
+        /// <summary>
+        /// Every transport sends the headers and never the body.
+        /// </summary>
+        public static SteamClientFixture ForUnfinishedBodies(TimeSpan timeout)
+        {
+            var config = new SteamApiConfig { ApiKey = CatalogFixture.TestKey, Timeout = timeout };
+            return new SteamClientFixture(CreateHandler(), CreateHandler(), StubHttpMessageHandler.Unexpected(), config);
+
+            static StubHttpMessageHandler CreateHandler()
+            {
+                return new StubHttpMessageHandler(request => new HttpResponseMessage { Content = new PendingContent("{}") });
+            }
         }
 
         public void Dispose()
