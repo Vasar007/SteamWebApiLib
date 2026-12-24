@@ -14,6 +14,8 @@ namespace SteamWebApiLib
     /// </summary>
     internal sealed class ResponseContractResolver : DefaultContractResolver
     {
+        internal const int MissingCount = -1;
+
         internal static readonly ResponseContractResolver Instance = new();
 
         private ResponseContractResolver()
@@ -31,6 +33,12 @@ namespace SteamWebApiLib
                 member.Name is nameof(Review.VotesUp) or nameof(Review.VotesFunny) or nameof(Review.CommentCount))
             {
                 property.Converter = new NumberConverter(ReadCounter);
+            }
+            if (member.DeclaringType == typeof(ReviewQuerySummary) && member.Name == nameof(ReviewQuerySummary.NumReviews))
+            {
+                // Without a marker, a missing count looks like the zero of the last page.
+                property.DefaultValueHandling = DefaultValueHandling.Populate;
+                property.DefaultValue = MissingCount;
             }
             return property;
         }

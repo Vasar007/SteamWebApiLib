@@ -217,6 +217,7 @@ namespace SteamWebApiLib
 
             // Steam omits the list on the page after the last review.
             page.Reviews ??= new List<Review>();
+            if (count == ResponseContractResolver.MissingCount) page.QuerySummary!.NumReviews = 0;
             return page;
         }
 

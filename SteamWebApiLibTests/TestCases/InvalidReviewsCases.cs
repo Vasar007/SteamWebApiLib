@@ -11,6 +11,7 @@ namespace SteamWebApiLibTests.TestCases
             { "Unknown app", @"{""response"":{}}" },
             { "Count without a list", @"{""response"":{""query_summary"":{""num_reviews"":1},""cursor"":""next""}}" },
             { "Count with an empty list", @"{""response"":{""query_summary"":{""num_reviews"":1},""reviews"":[],""cursor"":""next""}}" },
+            { "Neither count nor list", @"{""response"":{""query_summary"":{},""cursor"":""next""}}" },
             { "Array response", @"{""response"":[]}" },
         };
 

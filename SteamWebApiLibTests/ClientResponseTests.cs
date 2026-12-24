@@ -251,6 +251,22 @@ namespace SteamWebApiLibTests
             }
         }
 
+        [Fact]
+        public async Task GetReviewsAsync_ListWithoutCount_KeepsReviews()
+        {
+            // Arrange.
+            using (var fixture = new ReviewsFixture(@"{""response"":{""query_summary"":{},""reviews"":[{""review"":""Fun""}]}}"))
+            {
+                // Act.
+                var page = await fixture.Client.GetReviewsAsync(new GetReviewsRequest(RequestedId));
+
+                // Assert.
+                Assert.NotNull(page.Reviews);
+                Assert.Equal("Fun", Assert.Single(page.Reviews).Comment);
+                Assert.Equal(0, page.QuerySummary?.NumReviews);
+            }
+        }
+
         [Theory]
         [ClassData(typeof(ReviewCounterCases))]
         public async Task GetReviewsAsync_CounterOutsideInt32_KeepsReviewPage(String json, Int32 expected)
