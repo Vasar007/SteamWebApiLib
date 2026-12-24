@@ -79,7 +79,7 @@ namespace SteamWebApiLib.Models.Common
     }
 
     /// <summary>
-    /// Reads the controller support level from a Steam string.
+    /// Reads and writes the controller support level as a Steam string.
     /// </summary>
     public class ControllerSupportConverter : JsonConverter
     {
@@ -117,12 +117,12 @@ namespace SteamWebApiLib.Models.Common
         public override void WriteJson(JsonWriter writer, object? untypedValue,
             JsonSerializer serializer)
         {
-            throw new NotImplementedException();
+            writer.WriteValue(untypedValue?.ToString()?.ToLowerInvariant());
         }
     }
 
     /// <summary>
-    /// Reads Unix time in seconds as a UTC date and time.
+    /// Converts Unix time in seconds to a UTC date and time and back.
     /// </summary>
     public class EpochToDateTimeConverter : JsonConverter
     {
@@ -155,14 +155,21 @@ namespace SteamWebApiLib.Models.Common
         /// <inheritdoc/>
         public override bool CanConvert(Type objectType)
         {
-            throw new NotImplementedException();
+            return objectType == typeof(DateTime) || objectType == typeof(DateTime?);
         }
 
         /// <inheritdoc/>
         public override void WriteJson(JsonWriter writer, object? untypedValue,
             JsonSerializer serializer)
         {
-            throw new NotImplementedException();
+            if (untypedValue is DateTime time)
+            {
+                writer.WriteValue(new DateTimeOffset(time).ToUnixTimeSeconds());
+            }
+            else
+            {
+                writer.WriteNull();
+            }
         }
     }
 
@@ -189,8 +196,17 @@ namespace SteamWebApiLib.Models.Common
         public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue,
             JsonSerializer serializer)
         {
-            if (reader.TokenType != JsonToken.StartObject) return null;
-            return serializer.Deserialize<Requirements>(reader);
+            if (reader.TokenType != JsonToken.StartObject)
+            {
+                // Steam sends an empty array for missing requirements.
+                reader.Skip();
+                return null;
+            }
+
+            // A call to Deserialize would choose this converter again if the serializer has it.
+            var requirements = new Requirements();
+            serializer.Populate(reader, requirements);
+            return requirements;
         }
 
         /// <inheritdoc/>
@@ -202,7 +218,7 @@ namespace SteamWebApiLib.Models.Common
         /// <inheritdoc/>
         public override bool CanConvert(Type objectType)
         {
-            throw new NotImplementedException();
+            return objectType == typeof(Requirements);
         }
     }
 
