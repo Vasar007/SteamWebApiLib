@@ -81,8 +81,7 @@ namespace SteamWebApiLib.Models.Common
         }
 
         /// <inheritdoc/>
-        public override int GetHashCode() =>
-            Final.GetHashCode() ^ Initial.GetHashCode() ^ (Currency?.GetHashCode() ?? 0);
+        public override int GetHashCode() => HashCode.Combine(Final, Initial, Currency);
 
         /// <inheritdoc/>
         public override string ToString() => Final.ToString() + " " + Currency;

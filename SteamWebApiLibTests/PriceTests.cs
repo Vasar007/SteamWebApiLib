@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -45,6 +46,20 @@ namespace SteamWebApiLibTests
                 Assert.Equal(FinalPrice, app.PriceOverview.Final);
                 Assert.Equal(0.09, app.PriceOverview.Individual);
             }
+        }
+
+        [Fact]
+        public void GetHashCode_PricesWithoutDiscount_SpreadOverManyValues()
+        {
+            // Arrange.
+            const Int32 count = 100;
+            var prices = Enumerable.Range(1, count).Select(price => new PriceOverview { Currency = "USD", Initial = price, Final = price });
+
+            // Act.
+            var hashes = prices.Select(price => price.GetHashCode()).Distinct();
+
+            // Assert.
+            Assert.InRange(hashes.Count(), count / 2, count);
         }
 
         [Fact]
