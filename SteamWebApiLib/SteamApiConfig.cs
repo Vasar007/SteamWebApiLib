@@ -40,7 +40,7 @@ namespace SteamWebApiLib
 
         /// <summary>
         /// The time limit for the headers of each attempt, and again for the body of the final response.
-        /// The client reads it once, at its creation. Use a positive time below 25 days or <see cref="System.Threading.Timeout.InfiniteTimeSpan"/>.
+        /// The client reads it once, at its creation. The largest limit is <see cref="int.MaxValue"/> milliseconds.
         /// </summary>
         public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
 
