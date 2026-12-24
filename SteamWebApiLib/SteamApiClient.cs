@@ -54,14 +54,22 @@ namespace SteamWebApiLib
         /// </summary>
         /// <param name="config">Client settings. Pass null to use the defaults.</param>
         public SteamApiClient(SteamApiConfig? config = null)
-            : this(config ?? new SteamApiConfig(), new HttpClientHandler(), CreateCatalogHandler())
+            : this(config ?? new SteamApiConfig(), CreateHandler(), CreateCatalogHandler())
         {
+        }
+
+        private static HttpClientHandler CreateHandler()
+        {
+            return new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All };
         }
 
         private static HttpClientHandler CreateCatalogHandler()
         {
+            var handler = CreateHandler();
             // A redirect must never forward the catalog key to another host.
-            return new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false };
+            handler.AllowAutoRedirect = false;
+            handler.UseCookies = false;
+            return handler;
         }
 
         private SteamApiClient(SteamApiConfig config, HttpMessageHandler handler, HttpMessageHandler catalogHandler)

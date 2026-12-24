@@ -29,6 +29,21 @@ namespace SteamWebApiLibTests
             new SteamApiClient(new SteamApiConfig()).Dispose();
         }
 
+        [Fact]
+        public async Task Constructor_DefaultTransport_RequestsAndReadsCompressedResponse()
+        {
+            // Arrange.
+            await using (var fixture = new CompressedStoreFixture(SteamResponses.FeaturedApps))
+            {
+                // Act.
+                var featured = await fixture.Client.GetFeaturedAppsAsync(fixture.Token);
+
+                // Assert.
+                Assert.True(fixture.SentCompressed);
+                AssertPlatformApps(featured.FeaturedWin, SteamResponses.FirstWindowsAppId);
+            }
+        }
+
         #endregion
 
         #region GetAppListAsync Tests
