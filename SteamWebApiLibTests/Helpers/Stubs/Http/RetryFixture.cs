@@ -28,22 +28,13 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             Int32 backoffSeconds = NoDelay
         )
         {
-            try
+            var config = new SteamApiConfig
             {
-                var config = new SteamApiConfig
-                {
-                    RetryAttempts = retryAttempts,
-                    RetryBackoffExponent = backoffSeconds,
-                };
-                _handler = new StubHttpMessageHandler((request, token) => respond(this, token));
-                Client = new SteamApiClient(config, _handler);
-            }
-            catch
-            {
-                _handler?.Dispose();
-                Caller.Dispose();
-                throw;
-            }
+                RetryAttempts = retryAttempts,
+                RetryBackoffExponent = backoffSeconds,
+            };
+            _handler = new StubHttpMessageHandler((request, token) => respond(this, token));
+            Client = SteamApiClient.CreateWithHandlers(config, _handler, StubHttpMessageHandler.Unexpected());
         }
 
         public static RetryFixture WithResponses(

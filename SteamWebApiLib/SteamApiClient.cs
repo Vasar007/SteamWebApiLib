@@ -33,8 +33,6 @@ namespace SteamWebApiLib
         private readonly HttpClient _httpClient;
         private readonly HttpClient _catalogClient;
 
-        internal HttpMessageHandler CatalogHandler { get; }
-
         private const string CatalogOrigin = "https://api.steampowered.com";
         // Steam documents 50000 as the largest page. The default of 10000 needs about four times more requests.
         private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/?max_results=50000&include_games=true";
@@ -43,6 +41,7 @@ namespace SteamWebApiLib
 
         private readonly SteamApiConfig _config;
         private readonly HttpMessageHandler _handler;
+        private readonly HttpMessageHandler _catalogHandler;
 
         // Not disposed, because a body read can still ask for its state.
         private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
@@ -55,14 +54,24 @@ namespace SteamWebApiLib
         /// </summary>
         /// <param name="config">Client settings. Pass null to use the defaults.</param>
         public SteamApiClient(SteamApiConfig? config = null)
-            : this(config, new HttpClientHandler(), CreateCatalogHandler())
+            : this(config ?? new SteamApiConfig(), new HttpClientHandler(), CreateCatalogHandler())
         {
         }
 
-        internal static HttpClientHandler CreateCatalogHandler()
+        private static HttpClientHandler CreateCatalogHandler()
         {
             // A redirect must never forward the catalog key to another host.
             return new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false };
+        }
+
+        private SteamApiClient(SteamApiConfig config, HttpMessageHandler handler, HttpMessageHandler catalogHandler)
+        {
+            ValidateHandlers(handler, catalogHandler);
+            _config = config;
+            _handler = handler;
+            _catalogHandler = catalogHandler;
+            _httpClient = new HttpClient(handler);
+            _catalogClient = new HttpClient(catalogHandler);
         }
 
         /// <summary>
@@ -114,22 +123,6 @@ namespace SteamWebApiLib
                 throw new ArgumentException("Disable catalog redirects and cookies.", nameof(catalogHandler));
             }
         }
-
-        internal SteamApiClient(SteamApiConfig? config, HttpMessageHandler handler)
-            : this(config, handler, null)
-        {
-        }
-
-        internal SteamApiClient(SteamApiConfig? config, HttpMessageHandler handler, HttpMessageHandler? catalogHandler)
-        {
-            if (catalogHandler != null) ValidateHandlers(handler, catalogHandler);
-            _config = config ?? new SteamApiConfig();
-            _handler = handler;
-            _httpClient = new HttpClient(handler);
-            CatalogHandler = catalogHandler ?? handler;
-            _catalogClient = new HttpClient(CatalogHandler, disposeHandler: CatalogHandler != handler);
-        }
-
 
         /// <summary>
         /// Reads the complete Steam Store catalog. If a page fails, the call returns no partial list.
@@ -551,7 +544,7 @@ namespace SteamWebApiLib
                 if (key != null)
                 {
                     // Handler settings can change until the first request.
-                    if (!ReferenceEquals(_handler, CatalogHandler)) ValidateHandlers(_handler, CatalogHandler);
+                    ValidateHandlers(_handler, _catalogHandler);
                     request.Headers.Add("x-webapi-key", key);
                 }
 
