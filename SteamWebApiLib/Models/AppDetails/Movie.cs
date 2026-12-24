@@ -27,10 +27,28 @@ namespace SteamWebApiLib.Models.AppDetails
         public string? Thumbnail { get; set; }
 
         /// <summary>
-        /// WebM video URLs by resolution.
+        /// WebM video URLs by resolution. Steam no longer sends them. Use the stream addresses instead.
         /// </summary>
         [JsonProperty("webm")]
         public IReadOnlyDictionary<string, string>? Webm { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>
+        /// The address of the DASH stream in AV1.
+        /// </summary>
+        [JsonProperty("dash_av1")]
+        public string? DashAv1 { get; set; }
+
+        /// <summary>
+        /// The address of the DASH stream in H.264.
+        /// </summary>
+        [JsonProperty("dash_h264")]
+        public string? DashH264 { get; set; }
+
+        /// <summary>
+        /// The address of the HLS stream in H.264.
+        /// </summary>
+        [JsonProperty("hls_h264")]
+        public string? HlsH264 { get; set; }
 
         /// <summary>
         /// Whether Steam highlights the video.

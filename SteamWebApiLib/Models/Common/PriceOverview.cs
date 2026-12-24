@@ -41,6 +41,18 @@ namespace SteamWebApiLib.Models.Common
         [JsonConverter(typeof(SteamPriceStringConverter))]
         public double Individual { get; set; }
 
+        /// <summary>
+        /// The price before discounts as store text. Steam sends an empty text for a price without a discount.
+        /// </summary>
+        [JsonProperty("initial_formatted")]
+        public string? InitialFormatted { get; set; }
+
+        /// <summary>
+        /// The price after discounts as store text, for example "19,99€".
+        /// </summary>
+        [JsonProperty("final_formatted")]
+        public string? FinalFormatted { get; set; }
+
 
         /// <summary>
         /// Creates a new instance of <see cref="PriceOverview"/>.

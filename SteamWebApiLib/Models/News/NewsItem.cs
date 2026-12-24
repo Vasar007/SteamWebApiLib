@@ -76,6 +76,12 @@ namespace SteamWebApiLib.Models.News
         [JsonProperty("appid")]
         public int AppId { get; set; }
 
+        /// <summary>
+        /// The tags of the item, for example "patchnotes", or null if it has none.
+        /// </summary>
+        [JsonProperty("tags")]
+        public string[]? Tags { get; set; }
+
 
         /// <summary>
         /// Creates a new instance of <see cref="NewsItem"/>.

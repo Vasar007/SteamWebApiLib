@@ -82,6 +82,18 @@ namespace SteamWebApiLib.Models.AppDetails
         public string? HeaderImage { get; set; }
 
         /// <summary>
+        /// The URL of the wide image for lists.
+        /// </summary>
+        [JsonProperty("capsule_image")]
+        public string? CapsuleImage { get; set; }
+
+        /// <summary>
+        /// The URL of the small image for lists.
+        /// </summary>
+        [JsonProperty("capsule_imagev5")]
+        public string? CapsuleImageV5 { get; set; }
+
+        /// <summary>
         /// The app's website.
         /// </summary>
         [JsonProperty("website")]
@@ -203,6 +215,30 @@ namespace SteamWebApiLib.Models.AppDetails
         /// </summary>
         [JsonProperty("background")]
         public string? Background { get; set; }
+
+        /// <summary>
+        /// The URL of the original background image.
+        /// </summary>
+        [JsonProperty("background_raw")]
+        public string? BackgroundRaw { get; set; }
+
+        /// <summary>
+        /// The Metacritic score, or null if the store shows none.
+        /// </summary>
+        [JsonProperty("metacritic")]
+        public Metacritic? Metacritic { get; set; }
+
+        /// <summary>
+        /// The mature content of the app.
+        /// </summary>
+        [JsonProperty("content_descriptors")]
+        public ContentDescriptors? ContentDescriptors { get; set; }
+
+        /// <summary>
+        /// The game that a DLC, a demo or a soundtrack belongs to.
+        /// </summary>
+        [JsonProperty("fullgame")]
+        public FullGame? FullGame { get; set; }
 
         /// <summary>
         /// The level of controller support.

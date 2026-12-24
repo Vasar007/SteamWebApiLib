@@ -19,6 +19,12 @@ namespace SteamWebApiLib.Models.News
         [JsonProperty("newsitems")]
         public NewsItem[]? NewsItems { get; set; }
 
+        /// <summary>
+        /// The number of all news items of the app, not only of the returned ones.
+        /// </summary>
+        [JsonProperty("count")]
+        public int Count { get; set; }
+
 
         /// <summary>
         /// Creates a new instance of <see cref="SteamAppNews"/>.
