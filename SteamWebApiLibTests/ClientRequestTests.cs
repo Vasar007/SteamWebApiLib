@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using SteamWebApiLib;
 using SteamWebApiLib.Models.Requests;
 using SteamWebApiLib.Models.Reviews;
@@ -16,9 +17,6 @@ namespace SteamWebApiLibTests
         private const Int32 AppId = 42;
         private const String Store = SteamClientFixture.StoreUrl;
         private static readonly String NewsUrl = $"https://api.steampowered.com/ISteamNews/GetNewsForApp/v0002/?format=json&appid={AppId}";
-        private static readonly String ReviewsUrl = $"{Store}/appreviews/{AppId}?json=1&filter=all";
-        private const String PurchaseFilter = "&language=all&review_type=all&purchase_type=";
-        private const String DefaultFilters = PurchaseFilter + "all";
         private static readonly String PackageUrl = $"{Store}/api/packagedetails?packageids={AppId}";
 
         public ClientRequestTests()
@@ -28,80 +26,55 @@ namespace SteamWebApiLibTests
         #region GetReviewsAsync Tests
 
         [Theory]
-        [ClassData(typeof(ReviewPurchaseTypeCases))]
-        public async Task GetReviewsAsync_PurchaseType_SendsSteamCode(ReviewPurchaseType purchaseType, String code)
+        [ClassData(typeof(ReviewInputCases))]
+        public async Task GetReviewsAsync_RequestOptions_SendsServiceInput(String name)
         {
             // Arrange.
-            var url = ReviewsUrl + PurchaseFilter + code;
-            var request = new GetReviewsRequest(AppId) { PurchaseType = purchaseType };
-            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.Reviews))
+            using (var fixture = new ReviewsFixture(SteamResponses.Reviews))
             {
                 // Act.
-                await fixture.Client.GetReviewsAsync(request);
+                await fixture.Client.GetReviewsAsync(ReviewInputCases.GetRequest(name));
 
                 // Assert.
-                Assert.Equal(1, fixture.CallCount);
+                Assert.Equal(JToken.Parse(ReviewInputCases.GetInput(name)), Assert.Single(fixture.Inputs), JToken.EqualityComparer);
             }
         }
 
         [Fact]
-        public async Task GetReviewsAsync_ReservedCharactersInLanguage_EscapesValueAndKeepsFilters()
+        public async Task GetReviewsAsync_OffsetWithoutCursor_FailsBeforeSending()
         {
             // Arrange.
-            var url = ReviewsUrl + "&language=english%23extra%26x%3D1&review_type=positive&purchase_type=all";
-            var request = new GetReviewsRequest(AppId)
+            var request = new GetReviewsRequest(AppId) { StartOffset = 20 };
+            using (var fixture = new ReviewsFixture())
             {
-                Language = "english#extra&x=1",
-                ReviewType = ReviewType.Positive,
-            };
-            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.Reviews))
-            {
-                // Act.
-                await fixture.Client.GetReviewsAsync(request);
-
-                // Assert.
-                Assert.Equal(1, fixture.CallCount);
+                // Act & Assert.
+                await Assert.ThrowsAsync<NotSupportedException>(() => fixture.Client.GetReviewsAsync(request));
+                Assert.Empty(fixture.Inputs);
             }
         }
 
         [Fact]
-        public async Task GetReviewsAsync_DayRangeSet_SendsRequestedDays()
+        public async Task GetReviewsAsync_ReturnedCursor_ContinuesUntilThePageWithoutReviews()
         {
             // Arrange.
-            const Int32 days = 14;
-            var request = new GetReviewsRequest(AppId) { DayRange = days };
-            var url = ReviewsUrl + DefaultFilters + "&day_range=" + days;
-            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.Reviews))
-            {
-                // Act.
-                await fixture.Client.GetReviewsAsync(request);
-
-                // Assert.
-                Assert.Equal(1, fixture.CallCount);
-            }
-        }
-
-        [Fact]
-        public async Task GetReviewsAsync_ReturnedCursor_ReplacesOffsetWithEscapedCursor()
-        {
-            // Arrange.
-            const Int32 offset = 20;
             const String cursor = "a+b/=";
-            var firstUrl = ReviewsUrl + DefaultFilters + "&start_offset=" + offset;
-            var nextUrl = ReviewsUrl + DefaultFilters + "&cursor=a%2Bb%2F%3D";
-            var request = new GetReviewsRequest(AppId) { StartOffset = offset };
-            using (var fixture = RequestClients.ReviewPages(firstUrl, nextUrl, cursor))
+            const String firstPage = @"{""response"":{""query_summary"":{""num_reviews"":1},""reviews"":[{}],""cursor"":""" + cursor + @"""}}";
+            const String lastPage = @"{""response"":{""query_summary"":{""num_reviews"":0},""cursor"":""*""}}";
+            var request = new GetReviewsRequest(AppId) { Filter = ReviewFilter.Recent };
+            using (var fixture = new ReviewsFixture(firstPage, lastPage))
             {
                 // Act.
                 var first = await fixture.Client.GetReviewsAsync(request);
                 request.Cursor = first.Cursor;
-                await fixture.Client.GetReviewsAsync(request);
+                var last = await fixture.Client.GetReviewsAsync(request);
 
                 // Assert.
-                Assert.Equal(cursor, first.Cursor);
                 Assert.NotNull(first.Reviews);
-                Assert.Empty(first.Reviews);
-                Assert.Equal(2, fixture.CallCount);
+                Assert.Single(first.Reviews);
+                Assert.Equal(new[] { 1, 1 }, fixture.Inputs.Select(input => input.Value<Int32>("filter")));
+                Assert.Equal(cursor, fixture.Inputs[1].Value<String>("cursor"));
+                Assert.NotNull(last.Reviews);
+                Assert.Empty(last.Reviews);
             }
         }
 
@@ -109,17 +82,15 @@ namespace SteamWebApiLibTests
         public async Task GetReviewsAsync_SupportedLanguageCodes_MapsReviewLanguages()
         {
             // Arrange.
-            const String page = @"{""success"":1,""reviews"":[
+            const String page = @"{""response"":{""reviews"":[
                 {""language"":""latam""},{""language"":""vietnamese""},{""language"":""indonesian""}
-            ]}";
-            var request = new GetReviewsRequest(AppId);
-            using (var fixture = SteamClientFixture.ForResponse(ReviewsUrl + DefaultFilters, page))
+            ]}}";
+            using (var fixture = new ReviewsFixture(page))
             {
                 // Act.
-                var result = await fixture.Client.GetReviewsAsync(request);
+                var result = await fixture.Client.GetReviewsAsync(new GetReviewsRequest(AppId));
 
                 // Assert.
-                Assert.Equal(1, fixture.CallCount);
                 var expected = new[] { "Latam", "Vietnamese", "Indonesian" };
                 Assert.NotNull(result.Reviews);
                 Assert.Equal(expected, result.Reviews.Select(review => review.Language.ToString()));

@@ -219,25 +219,44 @@ namespace SteamWebApiLibTests
 
         [Theory]
         [ClassData(typeof(SteamAppIdCases))]
-        public async Task GetReviewsAsync_DefaultFilters_MapsVotesAndAuthorPlayTime(Int32 appId)
+        public async Task GetReviewsAsync_DefaultFilters_MapsTotalsVotesAndAuthorPlayTime(Int32 appId)
         {
             // Arrange.
-            const String query = "json=1&filter=all&language=all&review_type=all&purchase_type=all";
-            var url = $"{SteamClientFixture.StoreUrl}/appreviews/{appId}?{query}";
             var request = new GetReviewsRequest(appId);
-            using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.Reviews))
+            using (var fixture = new ReviewsFixture(SteamResponses.Reviews))
             {
                 // Act.
                 var reviewsResponse = await fixture.Client.GetReviewsAsync(request);
 
                 // Assert.
-                Assert.Equal(1, fixture.CallCount);
+                Assert.Equal(appId, Assert.Single(fixture.Inputs).Value<Int32>("appid"));
                 Assert.NotNull(reviewsResponse);
                 Assert.NotNull(reviewsResponse.QuerySummary);
+                Assert.Equal(3, reviewsResponse.QuerySummary.NumReviews);
+                Assert.Equal(SteamResponses.ReviewScore, reviewsResponse.QuerySummary.ReviewScore);
+                Assert.Equal(SteamResponses.ReviewScoreDescription, reviewsResponse.QuerySummary.ReviewScoreDescription);
+                Assert.Equal(SteamResponses.TotalPositive, reviewsResponse.QuerySummary.TotalPositive);
+                Assert.Equal(SteamResponses.TotalNegative, reviewsResponse.QuerySummary.TotalNegative);
+                Assert.Equal(SteamResponses.TotalReviews, reviewsResponse.QuerySummary.TotalReviews);
                 Assert.NotNull(reviewsResponse.Reviews);
 
-                Assert.NotEmpty(reviewsResponse.Reviews);
-                Assert.All(reviewsResponse.Reviews, AssertReview);
+                Assert.Equal(3, reviewsResponse.Reviews.Count);
+                AssertReview(reviewsResponse.Reviews[0]);
+
+                var critical = reviewsResponse.Reviews[1];
+                Assert.Equal(SteamResponses.CriticalReviewId, critical.RecommendationId);
+                Assert.Equal(SteamResponses.AuthorReviews, critical.Author?.NumReviews);
+                Assert.False(critical.VotedUp);
+                Assert.True(critical.SteamPurchase);
+                Assert.True(critical.WrittenDuringEarlyAccess);
+                Assert.False(critical.ReceivedForFree);
+
+                var gift = reviewsResponse.Reviews[2];
+                Assert.Equal(SteamResponses.GiftReviewId, gift.RecommendationId);
+                Assert.True(gift.VotedUp);
+                Assert.False(gift.SteamPurchase);
+                Assert.False(gift.WrittenDuringEarlyAccess);
+                Assert.True(gift.ReceivedForFree);
             }
         }
 
@@ -344,9 +363,11 @@ namespace SteamWebApiLibTests
             Assert.True(review.VotesFunny >= 0);
             Assert.True(review.VotesUp >= 0);
             Assert.True(review.VotedUp);
+            Assert.True(review.SteamPurchase);
             Assert.Equal(SteamResponses.VotesUp, review.VotesUp);
             Assert.Equal(SteamResponses.VotesFunny, review.VotesFunny);
             Assert.Equal(SteamResponses.CommentCount, review.CommentCount);
+            Assert.Equal(0.5F, review.WeightedVoteScore);
             AssertUtc(new DateTimeOffset(2021, 1, 1, 0, 1, 0, TimeSpan.Zero), review.Created);
             AssertUtc(new DateTimeOffset(2021, 1, 2, 0, 2, 3, TimeSpan.Zero), review.Updated);
             AssertUtc(new DateTimeOffset(2021, 1, 1, 0, 0, 7, TimeSpan.Zero), review.Author.LastPlayed);

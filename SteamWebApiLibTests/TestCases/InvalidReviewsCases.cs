@@ -7,8 +7,11 @@ namespace SteamWebApiLibTests.TestCases
     {
         private static readonly Dictionary<String, String> Responses = new Dictionary<String, String>
         {
-            { "Missing success flag", @"{""reviews"":[]}" },
-            { "Missing review list", @"{""success"":1}" },
+            { "Missing response object", @"{""reviews"":[]}" },
+            { "Unknown app", @"{""response"":{}}" },
+            { "Count without a list", @"{""response"":{""query_summary"":{""num_reviews"":1},""cursor"":""next""}}" },
+            { "Count with an empty list", @"{""response"":{""query_summary"":{""num_reviews"":1},""reviews"":[],""cursor"":""next""}}" },
+            { "Array response", @"{""response"":[]}" },
         };
 
         public InvalidReviewsCases()

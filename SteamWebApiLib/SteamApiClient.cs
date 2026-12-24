@@ -212,42 +212,54 @@ namespace SteamWebApiLib
         /// <param name="request">App ID, review filters and page selection.</param>
         /// <param name="token">Cancels the request and any retry delay.</param>
         /// <returns>A page of reviews. An empty list is valid.</returns>
+        /// <exception cref="NotSupportedException">The request has a start offset but no cursor.</exception>
+        /// <exception cref="SteamApiBadRequestException">Steam returned no review page, for example for an unknown app.</exception>
         public async Task<ReviewsResponse> GetReviewsAsync(GetReviewsRequest request,
             CancellationToken token = default)
         {
-            // Another option: https://partner.steamgames.com/doc/store/getreviews
-
             var queryParameters = new QueryParametersBuilder();
-            queryParameters.AppendParameter("json", "1");
-            queryParameters.AppendParameter("filter", request.Filter.ToString().ToLowerInvariant());
-            queryParameters.AppendParameter("language", request.Language);
-            queryParameters.AppendParameter("review_type", request.ReviewType.ToString().ToLowerInvariant());
-            var purchase = request.PurchaseType == ReviewPurchaseType.SteamPurchase ? "steam"
-                : request.PurchaseType == ReviewPurchaseType.NonSteamPurchase ? "non_steam_purchase" : "all";
-            queryParameters.AppendParameter("purchase_type", purchase);
-            if (request.DayRange.HasValue)
+            queryParameters.AppendParameter("input_json", CreateReviewsInput(request));
+
+            var url = _config.SteamPoweredBaseUrl + "/IUserReviewsService/GetAppReviews/v1/" + queryParameters;
+            var json = await GetStringAsync(url, token);
+            var page = (JObject.Parse(json)["response"] as JObject)?.ToObject<ReviewsResponse>();
+            var count = page?.QuerySummary?.NumReviews;
+            if (page == null || (page.Reviews == null && count != 0) || (page.Reviews is { Count: 0 } && count > 0))
             {
-                queryParameters.AppendParameter("day_range", request.DayRange.Value.ToString());
+                throw new SteamApiBadRequestException("Steam did not return a page of reviews.");
             }
+
+            // Steam omits the list on the page after the last review.
+            page.Reviews ??= new List<Review>();
+            return page;
+        }
+
+        private static string CreateReviewsInput(GetReviewsRequest request)
+        {
+            var input = new JObject
+            {
+                ["appid"] = request.AppId,
+                // The values of both enums match the Steam codes.
+                ["filter"] = (int)request.Filter,
+                ["review_type"] = (int)request.ReviewType,
+                ["purchase_type"] = request.PurchaseType switch
+                {
+                    ReviewPurchaseType.SteamPurchase => 0,
+                    ReviewPurchaseType.NonSteamPurchase => 2,
+                    _ => 1,
+                },
+            };
+            if (!string.IsNullOrWhiteSpace(request.Language)) input["languages"] = new JArray(request.Language);
+            if (request.DayRange.HasValue) input["day_range"] = request.DayRange.Value;
             if (!string.IsNullOrWhiteSpace(request.Cursor))
             {
-                queryParameters.AppendParameter("cursor", request.Cursor);
+                input["cursor"] = request.Cursor;
             }
-            else if (request.StartOffset.HasValue)
+            else if (request.StartOffset is not (null or 0))
             {
-                queryParameters.AppendParameter(
-                    "start_offset", request.StartOffset.Value.ToString()
-                );
+                throw new NotSupportedException("Steam no longer supports a start offset. Use a cursor.");
             }
-
-            var url = _config.SteamStoreBaseUrl + $"/appreviews/{request.AppId}" + queryParameters;
-            var data = await GetStoreResponseAsync(url, "success", token);
-            if (!(data["reviews"] is JArray))
-            {
-                throw new SteamApiBadRequestException("Steam did not return a list of reviews.");
-            }
-            return data.ToObject<ReviewsResponse>()
-                ?? throw new SteamApiBadRequestException("Steam returned an invalid reviews response.");
+            return input.ToString(Formatting.None);
         }
 
         /// <summary>

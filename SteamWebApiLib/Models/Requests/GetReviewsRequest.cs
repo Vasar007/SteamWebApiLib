@@ -8,28 +8,30 @@ namespace SteamWebApiLib.Models.Requests
     public class GetReviewsRequest
     {
         /// <summary>
-        /// The order in which Steam selects reviews.
+        /// The order in which Steam selects reviews. To read all pages, use <see cref="ReviewFilter.Recent"/>
+        /// or <see cref="ReviewFilter.Updated"/>. The default order never ends with an empty page.
         /// </summary>
         public ReviewFilter Filter { get; set; }
 
         /// <summary>
-        /// The Steam language filter. The default value requests all languages.
+        /// The API language code of the reviews. The default value requests all languages.
         /// </summary>
         public string Language { get; set; } = "all";
 
         /// <summary>
-        /// The review window in days.
+        /// The review window from 1 to 365 days, or 0 for no limit. By default Steam searches 30 days.
+        /// Steam uses it only with <see cref="ReviewFilter.All"/>.
         /// </summary>
         public int? DayRange { get; set; }
 
         /// <summary>
-        /// The starting offset for requests without a cursor.
+        /// Steam no longer supports offsets. Without a cursor, a request with a value other than zero fails.
         /// </summary>
         public int? StartOffset { get; set; }
 
         /// <summary>
         /// Use "*" for the first page, then pass <see cref="ReviewsResponse.Cursor"/> from the previous page.
-        /// A nonblank cursor takes precedence over <see cref="StartOffset"/>.
+        /// With a nonblank cursor, the request ignores <see cref="StartOffset"/>.
         /// </summary>
         public string? Cursor { get; set; }
 
