@@ -207,7 +207,7 @@ namespace SteamWebApiLib
             var queryParameters = new QueryParametersBuilder();
             queryParameters.AppendParameter("input_json", CreateReviewsInput(request));
 
-            var url = _config.SteamPoweredBaseUrl + "/IUserReviewsService/GetAppReviews/v1/" + queryParameters;
+            var url = _config.SteamPoweredBaseUrl.TrimEnd('/') + "/IUserReviewsService/GetAppReviews/v1/" + queryParameters;
             var page = await GetAsync(url, reader => ResponseReader.ReadField<ReviewsResponse>(reader, "response"), token).ConfigureAwait(false);
             var count = page?.QuerySummary?.NumReviews;
             if (page == null || (page.Reviews == null && count != 0) || (page.Reviews is { Count: 0 } && count > 0))
@@ -274,23 +274,12 @@ namespace SteamWebApiLib
             var queryParameters = new QueryParametersBuilder();
             queryParameters.AppendParameter("format", "json");
             var appId = request.AppId;
-            queryParameters.AppendParameter("appid", appId.ToString(CultureInfo.InvariantCulture));
-            if (request.MaxLength.HasValue)
-            {
-                queryParameters.AppendParameter("maxlength", request.MaxLength.Value.ToString(CultureInfo.InvariantCulture));
-            }
-            if (request.EndDate.HasValue)
-            {
-                queryParameters.AppendParameter(
-                    "enddate", request.EndDate.Value.ToUnixTimeSeconds().ToString()
-                );
-            }
-            if (request.Count.HasValue)
-            {
-                queryParameters.AppendParameter("count", request.Count.Value.ToString());
-            }
+            queryParameters.AppendParameter("appid", appId);
+            queryParameters.AppendParameter("maxlength", request.MaxLength);
+            queryParameters.AppendParameter("enddate", request.EndDate?.ToUnixTimeSeconds());
+            queryParameters.AppendParameter("count", request.Count);
 
-            var url = _config.SteamPoweredBaseUrl + "/ISteamNews/GetNewsForApp/v0002/" + queryParameters;
+            var url = _config.SteamPoweredBaseUrl.TrimEnd('/') + "/ISteamNews/GetNewsForApp/v0002/" + queryParameters;
             var news = await GetAsync(url, reader => ResponseReader.ReadField<SteamAppNews>(reader, "appnews"), token).ConfigureAwait(false);
             if (news?.AppId != appId || news.NewsItems == null)
             {
@@ -335,19 +324,8 @@ namespace SteamWebApiLib
             Language language, CancellationToken token = default)
         {
             var queryParameters = new QueryParametersBuilder();
-            queryParameters.AppendParameter("appids", appId.ToString());
-            if (countryCode != CountryCode.Unknown)
-            {
-                queryParameters.AppendParameter(
-                    "cc", CountryCodeConverter.GetCountryCodeStringValue(countryCode)
-                );
-            }
-            if (language != Language.Unknown)
-            {
-                queryParameters.AppendParameter("l", language.ToString().ToLowerInvariant());
-            }
-
-            var url = _config.SteamStoreBaseUrl + "/api/appdetails" + queryParameters;
+            queryParameters.AppendParameter("appids", appId);
+            var url = CreateStoreUrl("appdetails", queryParameters, countryCode, language);
             var app = await GetAsync(url, reader => ResponseReader.ReadDetails<SteamApp>(reader, appId), token).ConfigureAwait(false);
             if (app.SteamAppId != appId)
             {
@@ -385,19 +363,7 @@ namespace SteamWebApiLib
         public async Task<FeaturedApps> GetFeaturedAppsAsync(CountryCode countryCode,
             Language language, CancellationToken token = default)
         {
-            var queryParameters = new QueryParametersBuilder();
-            if (countryCode != CountryCode.Unknown)
-            {
-                queryParameters.AppendParameter(
-                    "cc", CountryCodeConverter.GetCountryCodeStringValue(countryCode)
-                );
-            }
-            if (language != Language.Unknown)
-            {
-                queryParameters.AppendParameter("l", language.ToString().ToLowerInvariant());
-            }
-
-            var url = _config.SteamStoreBaseUrl + "/api/featured" + queryParameters;
+            var url = CreateStoreUrl("featured", new QueryParametersBuilder(), countryCode, language);
             var apps = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedApps>, token).ConfigureAwait(false);
             if (apps == null || (apps.FeaturedWin == null && apps.FeaturedMac == null &&
                 apps.FeaturedLinux == null && apps.LargeCapsules == null))
@@ -437,19 +403,7 @@ namespace SteamWebApiLib
         public async Task<FeaturedCategories> GetFeaturedCategoriesAsync(CountryCode countryCode,
             Language language, CancellationToken token = default)
         {
-            var queryParameters = new QueryParametersBuilder();
-            if (countryCode != CountryCode.Unknown)
-            {
-                queryParameters.AppendParameter(
-                    "cc", CountryCodeConverter.GetCountryCodeStringValue(countryCode)
-                );
-            }
-            if (language != Language.Unknown)
-            {
-                queryParameters.AppendParameter("l", language.ToString().ToLowerInvariant());
-            }
-
-            var url = _config.SteamStoreBaseUrl + "/api/featuredcategories" + queryParameters;
+            var url = CreateStoreUrl("featuredcategories", new QueryParametersBuilder(), countryCode, language);
             var categories = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedCategories>, token).ConfigureAwait(false);
             if (categories == null || (categories.ComingSoon == null && categories.NewReleases == null &&
                 categories.TopSellers == null && categories.Specials == null && categories.Genres == null &&
@@ -495,22 +449,25 @@ namespace SteamWebApiLib
             Language language, CancellationToken token = default)
         {
             var queryParameters = new QueryParametersBuilder();
-            queryParameters.AppendParameter("packageids", packageId.ToString());
-            if (countryCode != CountryCode.Unknown)
-            {
-                queryParameters.AppendParameter(
-                    "cc", CountryCodeConverter.GetCountryCodeStringValue(countryCode)
-                );
-            }
-            if (language != Language.Unknown)
-            {
-                queryParameters.AppendParameter("l", language.ToString().ToLowerInvariant());
-            }
-
-            var url = _config.SteamStoreBaseUrl + "/api/packagedetails" + queryParameters;
+            queryParameters.AppendParameter("packageids", packageId);
+            var url = CreateStoreUrl("packagedetails", queryParameters, countryCode, language);
             var package = await GetAsync(url, reader => ResponseReader.ReadDetails<PackageInfo>(reader, packageId), token).ConfigureAwait(false);
             package.SteamPackageId = packageId;
             return package;
+        }
+
+        private string CreateStoreUrl(string method, QueryParametersBuilder parameters, CountryCode countryCode,
+            Language language)
+        {
+            if (countryCode != CountryCode.Unknown)
+            {
+                parameters.AppendParameter("cc", CountryCodeConverter.GetCountryCodeStringValue(countryCode));
+            }
+            if (language != Language.Unknown)
+            {
+                parameters.AppendParameter("l", language.ToString().ToLowerInvariant());
+            }
+            return _config.SteamStoreBaseUrl.TrimEnd('/') + "/api/" + method + parameters;
         }
 
         private async Task<T> GetAsync<T>(string url, Func<JsonReader, T> read, CancellationToken token)

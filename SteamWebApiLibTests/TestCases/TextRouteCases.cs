@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using SteamWebApiLib;
 using SteamWebApiLib.Models.Requests;
+using SteamWebApiLibTests.Helpers.Stubs.Http;
 
 namespace SteamWebApiLibTests.TestCases
 {
@@ -14,11 +15,12 @@ namespace SteamWebApiLibTests.TestCases
     {
         private const Int32 Id = 42;
 
-        private static readonly Dictionary<String, (String Body, Func<SteamApiClient, Task<String?>> Read)> Routes = new()
+        private static readonly Dictionary<String, (String Address, String Body, Func<SteamApiClient, Task<String?>> Read)> Routes = new()
         {
             {
                 "App details",
                 (
+                    SteamClientFixture.StoreUrl + "$base/api/appdetails",
                     @"{""42"":{""success"":true,""data"":{""new_field"":{""a"":1},""steam_appid"":42,""name"":""$text""}}}",
                     async client => (await client.GetSteamAppAsync(Id).ConfigureAwait(false)).Name
                 )
@@ -26,6 +28,7 @@ namespace SteamWebApiLibTests.TestCases
             {
                 "Package details",
                 (
+                    SteamClientFixture.StoreUrl + "$base/api/packagedetails",
                     @"{""42"":{""success"":true,""data"":{""new_field"":{""a"":1},""name"":""$text""}}}",
                     async client => (await client.GetPackageInfoAsync(Id).ConfigureAwait(false)).Name
                 )
@@ -33,6 +36,7 @@ namespace SteamWebApiLibTests.TestCases
             {
                 "News",
                 (
+                    SteamClientFixture.ApiUrl + "$base/ISteamNews/GetNewsForApp/v0002/",
                     @"{""appnews"":{""new_field"":{""a"":1},""appid"":42,""newsitems"":[{""title"":""$text""}]}}",
                     async client => (await client.GetAppNewsAsync(new GetNewsRequest(Id)).ConfigureAwait(false)).NewsItems?.Single().Title
                 )
@@ -40,6 +44,7 @@ namespace SteamWebApiLibTests.TestCases
             {
                 "Reviews",
                 (
+                    SteamClientFixture.ApiUrl + "$base/IUserReviewsService/GetAppReviews/v1/",
                     @"{""response"":{""new_field"":{""a"":1},""reviews"":[{""review"":""$text""}]}}",
                     async client => (await client.GetReviewsAsync(new GetReviewsRequest(Id)).ConfigureAwait(false)).Reviews?.Single().Comment
                 )
@@ -47,6 +52,7 @@ namespace SteamWebApiLibTests.TestCases
             {
                 "Featured apps",
                 (
+                    SteamClientFixture.StoreUrl + "$base/api/featured",
                     @"{""new_field"":{""a"":1},""featured_win"":[{""id"":42,""name"":""$text""}],""status"":1}",
                     async client => (await client.GetFeaturedAppsAsync().ConfigureAwait(false)).FeaturedWin?.Single()?.Name
                 )
@@ -54,6 +60,7 @@ namespace SteamWebApiLibTests.TestCases
             {
                 "Featured categories",
                 (
+                    SteamClientFixture.StoreUrl + "$base/api/featuredcategories",
                     @"{""new_field"":{""a"":1},""top_sellers"":{""items"":[{""id"":42,""name"":""$text""}]},""status"":1}",
                     async client => (await client.GetFeaturedCategoriesAsync().ConfigureAwait(false)).TopSellers?.Items?.Single()?.Name
                 )
@@ -66,6 +73,11 @@ namespace SteamWebApiLibTests.TestCases
             {
                 Add(new Object[] { route });
             }
+        }
+
+        public static String GetAddress(String route, String basePath)
+        {
+            return Routes[route].Address.Replace("$base", basePath);
         }
 
         public static String GetBody(String route, String text)

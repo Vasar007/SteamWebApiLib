@@ -142,6 +142,22 @@ namespace SteamWebApiLibTests
             }
         }
 
+        [Fact]
+        public async Task GetAppNewsAsync_SwedishCulture_SendsAsciiMinus()
+        {
+            // Arrange.
+            var request = new GetNewsRequest(AppId) { Count = -1 };
+            using (var fixture = RequestClients.WithDefaults(NewsUrl + "&count=-1", SteamResponses.News, AppId))
+            using (new CultureScope("sv-SE"))
+            {
+                // Act.
+                await fixture.Client.GetAppNewsAsync(request);
+
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+            }
+        }
+
         #endregion
 
         #region Store Requests
@@ -219,6 +235,22 @@ namespace SteamWebApiLibTests
 
                 // Assert.
                 Assert.Equal(1, fixture.CallCount);
+            }
+        }
+
+        [Theory]
+        [ClassData(typeof(TextRouteCases))]
+        public async Task Requests_BasePathEndsWithSlash_KeepThePathAndSendSingleSlash(String route)
+        {
+            // Arrange.
+            var body = TextRouteCases.GetBody(route, "Game");
+            using (var fixture = RequestClients.WithBasePath("/proxy/", body, out var addresses))
+            {
+                // Act.
+                await TextRouteCases.ReadTextAsync(route, fixture.Client);
+
+                // Assert.
+                Assert.Equal(TextRouteCases.GetAddress(route, "/proxy"), Assert.Single(addresses));
             }
         }
 

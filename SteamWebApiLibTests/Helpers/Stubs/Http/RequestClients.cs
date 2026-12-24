@@ -33,6 +33,24 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             return new SteamClientFixture(handler, StoreConfig());
         }
 
+        public static SteamClientFixture WithBasePath(String basePath, String response, out IReadOnlyList<String> addresses)
+        {
+            var recorded = new List<String>();
+            addresses = recorded;
+            var config = new SteamApiConfig
+            {
+                SteamPoweredBaseUrl = SteamClientFixture.ApiUrl + basePath,
+                SteamStoreBaseUrl = SteamClientFixture.StoreUrl + basePath,
+            };
+            var handler = new StubHttpMessageHandler(request =>
+            {
+                Assert.NotNull(request.RequestUri);
+                recorded.Add(request.RequestUri.GetLeftPart(UriPartial.Path));
+                return StubHttpMessageHandler.Json(response);
+            });
+            return new SteamClientFixture(handler, config);
+        }
+
         private static SteamApiConfig StoreConfig()
         {
             return new SteamApiConfig { SteamStoreBaseUrl = SteamClientFixture.StoreUrl };

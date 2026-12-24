@@ -1,43 +1,25 @@
-﻿using System.Text;
+﻿using System.Globalization;
+using System.Text;
 
 namespace SteamWebApiLib
 {
-    internal class QueryParametersBuilder
+    internal sealed class QueryParametersBuilder
     {
-        private readonly StringBuilder _stringBuilder;
+        private readonly StringBuilder _stringBuilder = new StringBuilder();
 
-        internal bool HasValue { get; private set; }
-
-
-        internal QueryParametersBuilder()
+        internal void AppendParameter(string name, long? value)
         {
-            _stringBuilder = new StringBuilder();
+            AppendParameter(name, value?.ToString(CultureInfo.InvariantCulture));
         }
 
-        internal QueryParametersBuilder(int capacity)
+        internal void AppendParameter(string name, string? value)
         {
-            _stringBuilder = new StringBuilder(capacity);
-        }
+            if (string.IsNullOrWhiteSpace(value)) return;
 
-        internal void Reset()
-        {
-            HasValue = false;
-            _stringBuilder.Clear();
-        }
-
-        internal void AppendParameter(string name, string value)
-        {
-            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(value)) return;
-
-            _stringBuilder.Append(HasValue ? '&' : '?');
+            _stringBuilder.Append(_stringBuilder.Length == 0 ? '?' : '&');
             _stringBuilder.Append(name).Append('=').Append(System.Uri.EscapeDataString(value));
-            HasValue = true;
         }
-
-        #region Object Overridden Methods
 
         public override string ToString() => _stringBuilder.ToString();
-
-        #endregion
     }
 }
