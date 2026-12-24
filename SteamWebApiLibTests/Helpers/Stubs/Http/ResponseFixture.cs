@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http;
 using SteamWebApiLib.Models.Requests;
 
 namespace SteamWebApiLibTests.Helpers.Stubs.Http
@@ -15,6 +16,12 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
         {
             var body = FormatResponse(response, id, name);
             return new SteamClientFixture(new StubHttpMessageHandler(expectedUrl, body), config: null);
+        }
+
+        public static SteamClientFixture ForContent(HttpContent content)
+        {
+            var handler = new StubHttpMessageHandler(request => new HttpResponseMessage { Content = content });
+            return new SteamClientFixture(handler, config: null);
         }
 
         public static SteamClientFixture ForNewsWithAppIdChange(

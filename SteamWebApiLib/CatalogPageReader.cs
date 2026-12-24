@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using System.Threading;
 using Newtonsoft.Json;
 using SteamWebApiLib.Exceptions;
@@ -15,18 +14,7 @@ namespace SteamWebApiLib
         internal static int Read(Stream stream, string? charset, List<SteamAppBriefInfo> apps, int cursor,
             CancellationToken token)
         {
-            Encoding encoding;
-            try
-            {
-                encoding = string.IsNullOrEmpty(charset) ? Encoding.UTF8 : Encoding.GetEncoding(charset.Trim('"'));
-            }
-            catch (System.ArgumentException)
-            {
-                throw new SteamApiBadRequestException(InvalidPage);
-            }
-
-            using (var input = new StreamReader(stream, encoding))
-            using (var reader = new JsonTextReader(input) { DateParseHandling = DateParseHandling.None })
+            using (var reader = ResponseReader.Open(stream, charset))
             {
                 try
                 {

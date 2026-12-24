@@ -12,7 +12,6 @@ namespace SteamWebApiLibTests
     {
         private const Int32 RequestedId = 42;
         private const String RequestedName = "Requested";
-        private const String MissingStatus = "{}";
         private const String MissingData = @"{""status"":1}";
         private const String Store = "https://store.steampowered.com";
         private static readonly String AppUrl = $"{Store}/api/appdetails?appids={RequestedId}";
@@ -243,11 +242,26 @@ namespace SteamWebApiLibTests
         }
 
         [Fact]
+        public async Task GetFeaturedAppsAsync_UpperCaseSection_AcceptsResponse()
+        {
+            // Arrange.
+            using (var fixture = ResponseFixture.ForJson(Store + "/api/featured", @"{""FEATURED_WIN"":[{""id"":42}],""status"":1}"))
+            {
+                // Act.
+                var apps = await fixture.Client.GetFeaturedAppsAsync();
+
+                // Assert.
+                Assert.NotNull(apps.FeaturedWin);
+                Assert.Equal(42, Assert.Single(apps.FeaturedWin)?.Id);
+            }
+        }
+
+        [Fact]
         public async Task GetFeaturedAppsAsync_MissingStatusOrData_ThrowsBadRequest()
         {
             // Arrange.
             const String url = Store + "/api/featured";
-            foreach (var body in new[] { MissingStatus, MissingData })
+            foreach (var body in new[] { MissingData, @"{""featured_win"":[]}", @"{""status"":2,""featured_win"":{}}" })
             {
                 using (var fixture = ResponseFixture.ForJson(url, body))
                 {
@@ -265,7 +279,7 @@ namespace SteamWebApiLibTests
         {
             // Arrange.
             const String url = Store + "/api/featuredcategories";
-            foreach (var body in new[] { MissingStatus, MissingData })
+            foreach (var body in new[] { MissingData, @"{""top_sellers"":{}}", @"{""status"":2,""top_sellers"":[]}" })
             {
                 using (var fixture = ResponseFixture.ForJson(url, body))
                 {
