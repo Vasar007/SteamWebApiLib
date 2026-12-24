@@ -5,7 +5,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
 {
     internal static class CatalogHandlerFixture
     {
-        public static SteamApiConfig CreateConfig() => new() { ApiKey = CatalogDeliveryFixture.Key };
+        public static SteamApiConfig CreateConfig() => new() { ApiKey = CatalogDeliveryFixture.Key, RetryAttempts = 1, RetryBackoffExponent = 0 };
 
         public static HttpClientHandler CreateOrdinaryTransport() => new();
 

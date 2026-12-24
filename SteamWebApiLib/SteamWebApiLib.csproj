@@ -9,6 +9,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <EnablePackageValidation>true</EnablePackageValidation>
     <PackageValidationBaselineVersion>2.0.0</PackageValidationBaselineVersion>
+    <AnalysisModeReliability>All</AnalysisModeReliability>
   </PropertyGroup>
 
   <PropertyGroup>

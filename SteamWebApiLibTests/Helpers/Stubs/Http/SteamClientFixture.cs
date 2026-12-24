@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using SteamWebApiLib;
 
 namespace SteamWebApiLibTests.Helpers.Stubs.Http
@@ -43,10 +44,19 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             return new SteamClientFixture(new StubHttpMessageHandler(expectedUrl, json), config);
         }
 
-        public static SteamClientFixture ForCatalog(String expectedUrl, String response, String key)
+        public static SteamClientFixture ForCatalog(
+            String expectedUrl,
+            String response,
+            String key,
+            Task? headersReady = null
+        )
         {
             var config = new SteamApiConfig { ApiKey = key };
-            return new SteamClientFixture(new StubHttpMessageHandler(expectedUrl, response), config);
+            var catalog = new StubHttpMessageHandler(expectedUrl, response)
+            {
+                HeadersReady = headersReady ?? Task.CompletedTask,
+            };
+            return new SteamClientFixture(catalog, config);
         }
 
         public void Dispose()

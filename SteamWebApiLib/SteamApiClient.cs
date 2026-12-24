@@ -25,7 +25,8 @@ namespace SteamWebApiLib
 {
     /// <summary>
     /// Sends requests to Steam and retries HTTP responses with a status of 500 or higher.
-    /// Transport errors and cancellation reach the caller without another attempt.
+    /// The client adds no attempt after a transport error or cancellation.
+    /// The limit is 100 seconds for the headers of each attempt and 100 more for the body.
     /// </summary>
     public sealed class SteamApiClient : IDisposable
     {
@@ -42,6 +43,9 @@ namespace SteamWebApiLib
 
         private readonly SteamApiConfig _config;
         private readonly HttpMessageHandler _handler;
+
+        // Not disposed, because a body read can still ask for its state.
+        private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
 
         private bool _disposedValue;
 
@@ -71,6 +75,7 @@ namespace SteamWebApiLib
         /// <remarks>
         /// Do not change or reuse either chain after construction. A custom catalog handler must
         /// preserve the destination, avoid redirects and cookies, and keep the key out of logs.
+        /// The client checks redirects and cookies only in HttpClientHandler and SocketsHttpHandler.
         /// </remarks>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         /// <exception cref="ArgumentException">The chains overlap, are incomplete or allow catalog redirects or cookies.</exception>
@@ -153,7 +158,6 @@ namespace SteamWebApiLib
                 throw new InvalidOperationException("The catalog requires " + CatalogOrigin + ".");
             }
 
-            var policy = GetRetryPolicy();
             var pageUrl = CatalogUrl + (_config.CatalogGamesOnly ? GamesOnly : AllCategories);
             var apps = new List<SteamAppBriefInfo>();
             int cursor = 0;
@@ -165,8 +169,7 @@ namespace SteamWebApiLib
                     url += "&last_appid=" + cursor.ToString(CultureInfo.InvariantCulture);
                 }
 
-                var send = policy.ExecuteAsync(ct => SendCatalogRequestAsync(url, key, ct), token);
-                using (var response = await send)
+                using (var response = await SendAsync(_catalogClient, url, key, token).ConfigureAwait(false))
                 {
                     token.ThrowIfCancellationRequested();
                     if (response.StatusCode != HttpStatusCode.OK)
@@ -178,14 +181,9 @@ namespace SteamWebApiLib
                         );
                     }
 
-                    // Bound the successful body read separately after the headers arrive.
-                    using var bodyTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-                    bodyTimeout.CancelAfter(_catalogClient.Timeout);
-                    await response.Content.LoadIntoBufferAsync(bodyTimeout.Token);
-                    using (var stream = await response.Content.ReadAsStreamAsync(bodyTimeout.Token))
+                    using (var reader = await OpenBodyAsync(_catalogClient, response, token).ConfigureAwait(false))
                     {
-                        var charset = response.Content.Headers.ContentType?.CharSet;
-                        cursor = CatalogPageReader.Read(stream, charset, apps, cursor, token);
+                        cursor = CatalogPageReader.Read(reader, apps, cursor, token);
                     }
                 }
                 token.ThrowIfCancellationRequested();
@@ -193,17 +191,6 @@ namespace SteamWebApiLib
             while (cursor != 0);
 
             return new SteamAppBriefInfoList { Apps = apps.ToArray() };
-        }
-
-        private async Task<HttpResponseMessage> SendCatalogRequestAsync(string url, string key, CancellationToken token)
-        {
-            // Handler settings can change until the first request.
-            if (!ReferenceEquals(_handler, CatalogHandler)) ValidateHandlers(_handler, CatalogHandler);
-            using (var request = new HttpRequestMessage(HttpMethod.Get, url))
-            {
-                request.Headers.Add("x-webapi-key", key);
-                return await _catalogClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-            }
         }
 
         /// <summary>
@@ -221,7 +208,7 @@ namespace SteamWebApiLib
             queryParameters.AppendParameter("input_json", CreateReviewsInput(request));
 
             var url = _config.SteamPoweredBaseUrl + "/IUserReviewsService/GetAppReviews/v1/" + queryParameters;
-            var page = await GetAsync(url, reader => ResponseReader.ReadField<ReviewsResponse>(reader, "response"), token);
+            var page = await GetAsync(url, reader => ResponseReader.ReadField<ReviewsResponse>(reader, "response"), token).ConfigureAwait(false);
             var count = page?.QuerySummary?.NumReviews;
             if (page == null || (page.Reviews == null && count != 0) || (page.Reviews is { Count: 0 } && count > 0))
             {
@@ -304,7 +291,7 @@ namespace SteamWebApiLib
             }
 
             var url = _config.SteamPoweredBaseUrl + "/ISteamNews/GetNewsForApp/v0002/" + queryParameters;
-            var news = await GetAsync(url, reader => ResponseReader.ReadField<SteamAppNews>(reader, "appnews"), token);
+            var news = await GetAsync(url, reader => ResponseReader.ReadField<SteamAppNews>(reader, "appnews"), token).ConfigureAwait(false);
             if (news?.AppId != appId || news.NewsItems == null)
             {
                 throw new SteamApiBadRequestException("Steam returned an invalid news response.");
@@ -318,9 +305,9 @@ namespace SteamWebApiLib
         /// <param name="appId">Steam app ID.</param>
         /// <param name="token">Cancels the request and any retry delay.</param>
         /// <returns>Store details. A missing price does not mean the app is free.</returns>
-        public async Task<SteamApp> GetSteamAppAsync(int appId, CancellationToken token = default)
+        public Task<SteamApp> GetSteamAppAsync(int appId, CancellationToken token = default)
         {
-            return await GetSteamAppAsync(appId, CountryCode.Unknown, Language.Unknown, token);
+            return GetSteamAppAsync(appId, CountryCode.Unknown, Language.Unknown, token);
         }
 
         /// <summary>
@@ -330,10 +317,10 @@ namespace SteamWebApiLib
         /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
         /// <param name="token">Cancels the request and any retry delay.</param>
         /// <returns>Store details. A missing price does not mean the app is free.</returns>
-        public async Task<SteamApp> GetSteamAppAsync(int appId, CountryCode countryCode,
+        public Task<SteamApp> GetSteamAppAsync(int appId, CountryCode countryCode,
             CancellationToken token = default)
         {
-            return await GetSteamAppAsync(appId, countryCode, Language.Unknown, token);
+            return GetSteamAppAsync(appId, countryCode, Language.Unknown, token);
         }
 
         /// <summary>
@@ -361,7 +348,7 @@ namespace SteamWebApiLib
             }
 
             var url = _config.SteamStoreBaseUrl + "/api/appdetails" + queryParameters;
-            var app = await GetAsync(url, reader => ResponseReader.ReadDetails<SteamApp>(reader, appId), token);
+            var app = await GetAsync(url, reader => ResponseReader.ReadDetails<SteamApp>(reader, appId), token).ConfigureAwait(false);
             if (app.SteamAppId != appId)
             {
                 throw new SteamApiBadRequestException("Steam returned a different app ID.");
@@ -373,9 +360,9 @@ namespace SteamWebApiLib
         /// Reads featured apps by platform.
         /// </summary>
         /// <param name="token">Cancels the request and any retry delay.</param>
-        public async Task<FeaturedApps> GetFeaturedAppsAsync(CancellationToken token = default)
+        public Task<FeaturedApps> GetFeaturedAppsAsync(CancellationToken token = default)
         {
-            return await GetFeaturedAppsAsync(CountryCode.Unknown, Language.Unknown, token);
+            return GetFeaturedAppsAsync(CountryCode.Unknown, Language.Unknown, token);
         }
 
         /// <summary>
@@ -383,10 +370,10 @@ namespace SteamWebApiLib
         /// </summary>
         /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
         /// <param name="token">Cancels the request and any retry delay.</param>
-        public async Task<FeaturedApps> GetFeaturedAppsAsync(CountryCode countryCode,
+        public Task<FeaturedApps> GetFeaturedAppsAsync(CountryCode countryCode,
             CancellationToken token = default)
         {
-            return await GetFeaturedAppsAsync(countryCode, Language.Unknown, token);
+            return GetFeaturedAppsAsync(countryCode, Language.Unknown, token);
         }
 
         /// <summary>
@@ -411,7 +398,7 @@ namespace SteamWebApiLib
             }
 
             var url = _config.SteamStoreBaseUrl + "/api/featured" + queryParameters;
-            var apps = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedApps>, token);
+            var apps = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedApps>, token).ConfigureAwait(false);
             if (apps == null || (apps.FeaturedWin == null && apps.FeaturedMac == null &&
                 apps.FeaturedLinux == null && apps.LargeCapsules == null))
             {
@@ -424,10 +411,10 @@ namespace SteamWebApiLib
         /// Reads featured items by category.
         /// </summary>
         /// <param name="token">Cancels the request and any retry delay.</param>
-        public async Task<FeaturedCategories> GetFeaturedCategoriesAsync(
+        public Task<FeaturedCategories> GetFeaturedCategoriesAsync(
             CancellationToken token = default)
         {
-            return await GetFeaturedCategoriesAsync(CountryCode.Unknown, Language.Unknown, token);
+            return GetFeaturedCategoriesAsync(CountryCode.Unknown, Language.Unknown, token);
         }
 
         /// <summary>
@@ -435,10 +422,10 @@ namespace SteamWebApiLib
         /// </summary>
         /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
         /// <param name="token">Cancels the request and any retry delay.</param>
-        public async Task<FeaturedCategories> GetFeaturedCategoriesAsync(CountryCode countryCode,
+        public Task<FeaturedCategories> GetFeaturedCategoriesAsync(CountryCode countryCode,
             CancellationToken token = default)
         {
-            return await GetFeaturedCategoriesAsync(countryCode, Language.Unknown, token);
+            return GetFeaturedCategoriesAsync(countryCode, Language.Unknown, token);
         }
 
         /// <summary>
@@ -463,7 +450,7 @@ namespace SteamWebApiLib
             }
 
             var url = _config.SteamStoreBaseUrl + "/api/featuredcategories" + queryParameters;
-            var categories = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedCategories>, token);
+            var categories = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedCategories>, token).ConfigureAwait(false);
             if (categories == null || (categories.ComingSoon == null && categories.NewReleases == null &&
                 categories.TopSellers == null && categories.Specials == null && categories.Genres == null &&
                 categories.TrailerSlideshow == null))
@@ -478,10 +465,10 @@ namespace SteamWebApiLib
         /// </summary>
         /// <param name="packageId">Steam package ID.</param>
         /// <param name="token">Cancels the request and any retry delay.</param>
-        public async Task<PackageInfo> GetPackageInfoAsync(int packageId,
+        public Task<PackageInfo> GetPackageInfoAsync(int packageId,
             CancellationToken token = default)
         {
-            return await GetPackageInfoAsync(packageId, CountryCode.Unknown, Language.Unknown,
+            return GetPackageInfoAsync(packageId, CountryCode.Unknown, Language.Unknown,
                                              token);
         }
 
@@ -491,10 +478,10 @@ namespace SteamWebApiLib
         /// <param name="packageId">Steam package ID.</param>
         /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
         /// <param name="token">Cancels the request and any retry delay.</param>
-        public async Task<PackageInfo> GetPackageInfoAsync(int packageId, CountryCode countryCode,
+        public Task<PackageInfo> GetPackageInfoAsync(int packageId, CountryCode countryCode,
             CancellationToken token = default)
         {
-            return await GetPackageInfoAsync(packageId, countryCode, Language.Unknown, token);
+            return GetPackageInfoAsync(packageId, countryCode, Language.Unknown, token);
         }
 
         /// <summary>
@@ -521,29 +508,95 @@ namespace SteamWebApiLib
             }
 
             var url = _config.SteamStoreBaseUrl + "/api/packagedetails" + queryParameters;
-            var package = await GetAsync(url, reader => ResponseReader.ReadDetails<PackageInfo>(reader, packageId), token);
+            var package = await GetAsync(url, reader => ResponseReader.ReadDetails<PackageInfo>(reader, packageId), token).ConfigureAwait(false);
             package.SteamPackageId = packageId;
             return package;
         }
 
         private async Task<T> GetAsync<T>(string url, Func<JsonReader, T> read, CancellationToken token)
         {
-            using (var response = await GetRetryPolicy().ExecuteAsync(ct => _httpClient.GetAsync(url, ct), token))
+            using (var response = await SendAsync(_httpClient, url, key: null, token).ConfigureAwait(false))
             {
                 response.EnsureSuccessStatusCode();
-                // Buffered bytes stay complete, even if a custom handler read the content stream before.
-                var body = await response.Content.ReadAsByteArrayAsync(token);
-                using (var reader = ResponseReader.Open(new MemoryStream(body), response.Content.Headers.ContentType?.CharSet))
+                using (var reader = await OpenBodyAsync(_httpClient, response, token).ConfigureAwait(false))
                 {
                     return read(reader);
                 }
             }
         }
 
+        /// <summary>
+        /// Returns after the headers arrive, so a broken error body cannot hide the status or prevent a retry.
+        /// </summary>
+        private async Task<HttpResponseMessage> SendAsync(HttpClient client, string url, string? key, CancellationToken token)
+        {
+            ObjectDisposedException.ThrowIf(_disposedValue, this);
+            using (var stop = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token))
+            {
+                try
+                {
+                    return await GetRetryPolicy().ExecuteAsync(ct => SendOnceAsync(client, url, key, ct), stop.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException error) when (stop.IsCancellationRequested)
+                {
+                    throw CreateCanceledError(error, token);
+                }
+            }
+        }
+
+        private async Task<HttpResponseMessage> SendOnceAsync(HttpClient client, string url, string? key, CancellationToken token)
+        {
+            using (var request = new HttpRequestMessage(HttpMethod.Get, url))
+            {
+                if (key != null)
+                {
+                    // Handler settings can change until the first request.
+                    if (!ReferenceEquals(_handler, CatalogHandler)) ValidateHandlers(_handler, CatalogHandler);
+                    request.Headers.Add("x-webapi-key", key);
+                }
+
+                return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>
+        /// Reports the token of the caller, or the token of the client after <see cref="Dispose"/>.
+        /// </summary>
+        private TaskCanceledException CreateCanceledError(Exception error, CancellationToken token)
+        {
+            return new TaskCanceledException(null, error, token.IsCancellationRequested ? token : _lifetime.Token);
+        }
+
+        private async Task<JsonTextReader> OpenBodyAsync(HttpClient client, HttpResponseMessage response,
+            CancellationToken token)
+        {
+            byte[] body;
+            // The client no longer controls the request after the headers, so the body needs its own limit.
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token))
+            {
+                timeout.CancelAfter(client.Timeout);
+                try
+                {
+                    // Buffered bytes stay complete, even if a custom handler read the content stream before.
+                    body = await response.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false);
+                }
+                catch (Exception error) when (timeout.IsCancellationRequested)
+                {
+                    // A transport can report a canceled read as an I/O error.
+                    if (token.IsCancellationRequested || _lifetime.IsCancellationRequested) throw CreateCanceledError(error, token);
+
+                    var message = $"Steam did not send the response body in {client.Timeout.TotalSeconds} seconds.";
+                    throw new TaskCanceledException(message, new TimeoutException(message, error));
+                }
+            }
+
+            return ResponseReader.Open(new MemoryStream(body), response.Content.Headers.ContentType?.CharSet);
+        }
+
         #region IDisposable Implementation
 
         /// <summary>
-        /// Disposes both the catalog and store HTTP clients.
+        /// Cancels active requests and retry delays, and disposes both the catalog and store HTTP clients.
         /// </summary>
         public void Dispose()
         {
@@ -553,11 +606,18 @@ namespace SteamWebApiLib
 
                 try
                 {
-                    _httpClient.Dispose();
+                    _lifetime.Cancel();
                 }
                 finally
                 {
-                    _catalogClient.Dispose();
+                    try
+                    {
+                        _httpClient.Dispose();
+                    }
+                    finally
+                    {
+                        _catalogClient.Dispose();
+                    }
                 }
             }
         }

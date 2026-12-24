@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
+using System.Threading.Tasks;
+using SteamWebApiLib;
 using SteamWebApiLib.Models.Requests;
 
 namespace SteamWebApiLibTests.Helpers.Stubs.Http
@@ -20,8 +22,23 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
 
         public static SteamClientFixture ForContent(HttpContent content)
         {
-            var handler = new StubHttpMessageHandler(request => new HttpResponseMessage { Content = content });
+            return ForReplies(new HttpResponseMessage { Content = content });
+        }
+
+        public static SteamClientFixture ForLateHeaders(String body, Task headersReady)
+        {
+            var handler = new StubHttpMessageHandler(request => StubHttpMessageHandler.Json(body))
+            {
+                HeadersReady = headersReady,
+            };
             return new SteamClientFixture(handler, config: null);
+        }
+
+        public static SteamClientFixture ForReplies(params HttpResponseMessage[] replies)
+        {
+            var pending = new Queue<HttpResponseMessage>(replies);
+            var config = new SteamApiConfig { RetryAttempts = 1, RetryBackoffExponent = 0 };
+            return new SteamClientFixture(new StubHttpMessageHandler(request => pending.Dequeue()), config);
         }
 
         public static SteamClientFixture ForNewsWithAppIdChange(

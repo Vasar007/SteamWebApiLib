@@ -17,6 +17,8 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
 
         public Boolean IsDisposed { get; private set; }
 
+        public Task HeadersReady { get; init; } = Task.CompletedTask;
+
         public StubHttpMessageHandler(String expectedUrl, String json)
         {
             _respond = (request, token) =>
@@ -36,7 +38,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             _respond = respond;
         }
 
-        protected override Task<HttpResponseMessage> SendAsync(
+        protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken
         )
@@ -46,7 +48,8 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.NotNull(request.RequestUri);
             Assert.Empty(request.RequestUri.Fragment);
-            return Task.FromResult(_respond(request, cancellationToken));
+            await HeadersReady.ConfigureAwait(false);
+            return _respond(request, cancellationToken);
         }
 
         protected override void Dispose(Boolean disposing)
