@@ -30,7 +30,12 @@ namespace SteamWebApiLib.Models.Common
         #region Object Overridden Methods
 
         /// <inheritdoc/>
-        public override string ToString() => string.IsNullOrWhiteSpace(Date) ? "Coming Soon" : Date;
+        public override string ToString()
+        {
+            if (!string.IsNullOrWhiteSpace(Date)) return Date;
+
+            return ComingSoon ? "Coming Soon" : string.Empty;
+        }
 
         #endregion
     }
