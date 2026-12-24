@@ -196,6 +196,9 @@ namespace SteamWebApiLibTests
                 Assert.NotNull(packageInfo.PageImage);
                 Assert.NotNull(packageInfo.Platforms);
                 Assert.NotNull(packageInfo.Price);
+                Assert.Equal("USD", packageInfo.Price.Currency);
+                Assert.Equal(5, packageInfo.Price.Initial);
+                Assert.Equal(4, packageInfo.Price.Final);
                 Assert.NotNull(packageInfo.PurchaseText);
                 Assert.NotNull(packageInfo.ReleaseDate);
                 Assert.NotNull(packageInfo.SmallLogo);
@@ -374,7 +377,7 @@ namespace SteamWebApiLibTests
                 featuredApp =>
                 {
                     Assert.NotNull(featuredApp);
-                    Assert.NotNull(featuredApp.Currency);
+                    Assert.Equal("USD", featuredApp.Currency);
                     Assert.NotNull(featuredApp.HeaderImage);
                     Assert.True(featuredApp.Id > 0);
                     Assert.NotNull(featuredApp.LargeCapsuleImage);

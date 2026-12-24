@@ -221,6 +221,21 @@ namespace SteamWebApiLibTests
             }
         }
 
+        [Theory]
+        [ClassData(typeof(CountryCodeCases))]
+        public async Task GetFeaturedAppsAsync_EachCountry_SendsIsoCode(CountryCode country, String code)
+        {
+            // Arrange.
+            using (var fixture = SteamClientFixture.ForResponse($"{Store}/api/featured?cc={code}", SteamResponses.FeaturedApps))
+            {
+                // Act.
+                await fixture.Client.GetFeaturedAppsAsync(country);
+
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+            }
+        }
+
         [Fact]
         public async Task GetSteamAppAsync_DefaultStore_UsesHttps()
         {

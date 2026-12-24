@@ -15,6 +15,17 @@ namespace SteamWebApiLibTests
         }
 
         [Fact]
+        public void CreateWithHandlers_RejectsNullArguments()
+        {
+            using var ordinary = CreateOrdinaryTransport();
+            using var catalog = CreateCatalogTransport();
+
+            Assert.Throws<ArgumentNullException>("config", () => SteamApiClient.CreateWithHandlers(null!, ordinary, catalog));
+            Assert.Throws<ArgumentNullException>("handler", () => SteamApiClient.CreateWithHandlers(CreateConfig(), null!, catalog));
+            Assert.Throws<ArgumentNullException>("catalogHandler", () => SteamApiClient.CreateWithHandlers(CreateConfig(), ordinary, null!));
+        }
+
+        [Fact]
         public void CreateWithHandlers_RejectsSharedInnerTransportWithoutTakingOwnership()
         {
             using var inner = CreateCatalogTransport();

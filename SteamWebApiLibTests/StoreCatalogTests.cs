@@ -175,6 +175,23 @@ namespace SteamWebApiLibTests
         }
 
         [Fact]
+        public async Task GetAppListAsync_LargestAppIdAndZeroCursorOnLastPage_CompletesCatalog()
+        {
+            // Arrange.
+            const String page = @"{""response"":{""apps"":[{""appid"":2147483647,""name"":""Last""}],""last_appid"":0}}";
+            using (var fixture = CatalogFixture.WithSecondPage(page))
+            {
+                // Act.
+                var catalog = await fixture.Client.GetAppListAsync();
+
+                // Assert.
+                Assert.NotNull(catalog.Apps);
+                Assert.Equal(new Int32?[] { FirstAppId, Int32.MaxValue }, catalog.Apps.Select(app => app?.AppId));
+                Assert.Equal(2, fixture.CatalogHandler.CallCount);
+            }
+        }
+
+        [Fact]
         public async Task GetAppListAsync_PartialSecondPage_RejectsValidJson()
         {
             // Arrange.
