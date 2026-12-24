@@ -101,6 +101,39 @@ namespace SteamWebApiLib.Models.Reviews
         [JsonProperty("written_during_early_access")]
         public bool WrittenDuringEarlyAccess { get; set; }
 
+        /// <summary>
+        /// Whether the reviewer got a refund for the app.
+        /// </summary>
+        [JsonProperty("refunded")]
+        public bool Refunded { get; set; }
+
+        /// <summary>
+        /// Whether the reviewer played mostly on Steam Deck before the review.
+        /// </summary>
+        [JsonProperty("primarily_steam_deck")]
+        public bool PrimarilySteamDeck { get; set; }
+
+        /// <summary>
+        /// The answer of the developer, or null if there is none.
+        /// </summary>
+        [JsonProperty("developer_response")]
+        public string? DeveloperResponse { get; set; }
+
+        [JsonProperty("timestamp_dev_responded")]
+        internal long? DeveloperRespondedInternal { get; set; }
+
+        /// <summary>
+        /// The time of the developer's answer in UTC.
+        /// </summary>
+        public DateTimeOffset? DeveloperResponded =>
+            DeveloperRespondedInternal is { } time ? DateTimeOffset.FromUnixTimeSeconds(time) : null;
+
+        /// <summary>
+        /// The computer of the reviewer, or null if the reviewer does not show it.
+        /// </summary>
+        [JsonProperty("hardware")]
+        public ReviewHardware? Hardware { get; set; }
+
 
         /// <summary>
         /// Creates a new instance of <see cref="Review"/>.
