@@ -45,6 +45,14 @@ of the library project. It fails if a public member is gone or has another signa
 a build, for example a removed default value of a parameter. After a release, set the property
 to the published version.
 
+Each build compiles the [benchmarks](SteamWebApiLibBenchmarks/ClientBenchmarks.cs) but does not run them,
+because a shared runner gives no stable times. To measure a change, run them on a quiet computer
+before and after it.
+
+```sh
+dotnet run -c Release --project SteamWebApiLibBenchmarks -- --filter "*"
+```
+
 The [local action][tools] pins [Vtilities][guide] to one commit for every job.
 Review changes to the pin in a pull request. Run the offline tests and compare the build artifacts before a pin update.
 
