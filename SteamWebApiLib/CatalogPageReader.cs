@@ -10,8 +10,11 @@ namespace SteamWebApiLib
     {
         private const string InvalidPage = "Steam returned an incomplete catalog page.";
 
-        internal static int Read(JsonReader reader, List<SteamAppBriefInfo> apps, int cursor, CancellationToken token)
+        private static readonly DefaultJsonNameTable FieldNames = CreateFieldNames();
+
+        internal static int Read(JsonTextReader reader, List<SteamAppBriefInfo> apps, int cursor, CancellationToken token)
         {
+            reader.PropertyNameTable = FieldNames;
             try
             {
                 int? next = null;
@@ -81,6 +84,17 @@ namespace SteamWebApiLib
                 throw new SteamApiBadRequestException(InvalidPage);
             }
             return more ? cursor : 0;
+        }
+
+        private static DefaultJsonNameTable CreateFieldNames()
+        {
+            // Every app repeats these names, so the reader reuses one string for each.
+            var names = new DefaultJsonNameTable();
+            foreach (var name in new[] { "appid", "name", "last_modified", "price_change_number" })
+            {
+                names.Add(name);
+            }
+            return names;
         }
 
         private static int ReadId(JsonReader reader)
