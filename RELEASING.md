@@ -40,6 +40,11 @@ A release uses the artifact from its own run. The [inspection script][inspect]
 checks the package ID, version and source commit before login. MinVer reads the version from the tag.
 Keep the full Git history for local builds.
 
+`dotnet pack` compares the public API with the package version in `PackageValidationBaselineVersion`
+of the library project. It fails if a public member is gone or has another signature. It does not notice every change that breaks
+a build, for example a removed default value of a parameter. After a release, set the property
+to the published version.
+
 The [local action][tools] pins [Vtilities][guide] to one commit for every job.
 Review changes to the pin in a pull request. Run the offline tests and compare the build artifacts before a pin update.
 
