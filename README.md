@@ -7,20 +7,10 @@ reviews. You can fetch store details without an API key.
 
 ## Look up a game
 
-The source and the 2.x packages require .NET 10. For older applications,
-[NuGet 1.1.0][nuget] targets .NET Standard 2.0 but predates the catalog
-and price fixes. To try the current code, clone this repository and
-reference the [library project][project] from a .NET 10 app.
-
-The public models describe missing fields with nullable annotations.
-Before you read a price, release date or list of genres, handle a missing
-value. For catalog data and featured items, a list can contain null entries.
-
-For example, place a console project next to the repository. From the
-console project directory, run this command with the .NET SDK.
+Add the package to a .NET 10 console project.
 
 ```sh
-dotnet add reference ../SteamWebApiLib/SteamWebApiLib/SteamWebApiLib.csproj
+dotnet add package SteamWebApiLib
 ```
 
 Replace the contents of `Program.cs` with this example. Run `dotnet run`
@@ -44,10 +34,72 @@ internal static class Program
 }
 ```
 
-Reuse the client for multiple calls. The [console sample][sample] shows
+Create one client and share it for the whole life of the application. In an
+application with dependency injection, register it as a singleton. The client
+is safe for calls from several threads. The [console sample][sample] shows
 how to select a country or request package details. A missing
 `PriceOverview` means that Steam supplied no price. A final price of
 zero is a valid amount.
+
+The public models describe missing fields with nullable annotations.
+Before you read a price, release date or list of genres, handle a missing
+value. For catalog data and featured items, a list can contain null entries.
+
+To try unreleased code, clone this repository and reference the
+[library project][project]. For applications older than .NET 10,
+[NuGet 1.1.0][nuget] targets .NET Standard 2.0 but predates the catalog
+and price fixes. Its review requests no longer work.
+
+## Read reviews
+
+`GetReviewsAsync` returns one page of reviews and needs no key. Pass the
+cursor of each page to the next request until the list is empty. Reviews
+need a version after 2.0.0, because Steam no longer serves the address
+that older versions use.
+
+```csharp
+using System;
+using SteamWebApiLib;
+using SteamWebApiLib.Models.Requests;
+using SteamWebApiLib.Models.Reviews;
+
+using var client = new SteamApiClient();
+var request = new GetReviewsRequest(440)
+{
+    Filter = ReviewFilter.Recent,
+    ReviewsPerPage = 100,
+};
+ReviewsResponse page;
+do
+{
+    page = await client.GetReviewsAsync(request);
+    foreach (var review in page.Reviews!)
+    {
+        Console.WriteLine(review.Comment);
+    }
+    request.Cursor = page.Cursor;
+}
+while (page.Reviews.Count > 0);
+```
+
+Use the `Recent` or `Updated` filter to read all reviews. With the default
+order Steam always finds more reviews, so this loop would not end. To read
+only a part of the reviews, set `CreatedFrom` and `CreatedTo`. Steam leaves
+out off-topic reviews. To get them too, set `IncludeOffTopicActivity`. If you
+send too many requests, Steam answers with HTTP 429. Steam no longer
+accepts a start offset. A request with a nonzero offset but no cursor
+throws `NotSupportedException`.
+
+## Set limits
+
+`SteamApiConfig.Timeout` limits the wait for the headers of each attempt and
+then for the body. The default is 100 seconds. The client retries a response
+with a status of 500 or higher. Set `RetryAttempts` to zero to turn this off.
+Pass a cancellation token to limit the whole call.
+
+The library does not support trimming and Native AOT, because Newtonsoft.Json
+creates the models by reflection. For a trimmed application, keep the whole
+library with `<TrimmerRootAssembly Include="SteamWebApiLib" />`.
 
 ## Load the catalog
 
