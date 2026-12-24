@@ -54,10 +54,10 @@ namespace SteamWebApiLibTests.TestCases
                 )
             },
             {
-                "Large page of funny reviews with off-topic activity",
+                "Large page with off-topic activity",
                 (
-                    new GetReviewsRequest(AppId) { Filter = ReviewFilter.Funny, ReviewsPerPage = 100, IncludeOffTopicActivity = true },
-                    @"{""appid"":42,""filter"":3,""languages"":[""all""],""review_type"":0,""purchase_type"":1,""num_per_page"":100,""filter_offtopic_activity"":false}"
+                    new GetReviewsRequest(AppId) { ReviewsPerPage = 100, IncludeOffTopicActivity = true },
+                    @"{""appid"":42,""filter"":0,""languages"":[""all""],""review_type"":0,""purchase_type"":1,""num_per_page"":100,""filter_offtopic_activity"":false}"
                 )
             },
             {
