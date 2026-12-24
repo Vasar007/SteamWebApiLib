@@ -13,7 +13,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
     {
         public const String Origin = "https://api.steampowered.com";
         public const String CatalogUrl = Origin + "/IStoreService/GetAppList/v1/" +
-            "?include_games=true&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
+            "?max_results=50000&include_games=true&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
         public const String TestKey = "0123456789abcdef0123456789ABCDEF";
 
         private readonly Queue<HttpResponseMessage> _pages = new Queue<HttpResponseMessage>();
