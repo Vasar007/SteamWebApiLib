@@ -27,6 +27,7 @@ namespace SteamWebApiLibTests.TestCases
             // An unchecked Int32 cast turns this ID into the valid next ID 10.
             { "App ID exceeds Int32", App(@"""appid"":4294967306,""name"":""Game""") },
             { "Repeated app ID", App(@"""appid"":" + PreviousId + @",""name"":""Repeated""") },
+            { "App ID twice on one page", Response(@"""apps"":[{""appid"":10,""name"":""A""},{""appid"":10,""name"":""B""}]") },
             { "Missing name", App(@"""appid"":10") },
             { "Numeric name", App(@"""appid"":10,""name"":7") },
             { "Date constructor as name", App(@"""appid"":10,""name"":new Date(5)") },

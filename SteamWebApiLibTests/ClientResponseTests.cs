@@ -208,6 +208,25 @@ namespace SteamWebApiLibTests
 
         #region Featured Requests
 
+        [Theory]
+        [ClassData(typeof(FeaturedSectionCases))]
+        public async Task FeaturedRequests_OnlyOneSection_AcceptResponse(String method, String section)
+        {
+            // Arrange.
+            var body = @"{""status"":1," + section + "}";
+            using (var fixture = ResponseFixture.ForJson($"{Store}/api/{method}", body))
+            {
+                // Act.
+                Task request = method == "featured"
+                    ? fixture.Client.GetFeaturedAppsAsync()
+                    : fixture.Client.GetFeaturedCategoriesAsync();
+                await request;
+
+                // Assert.
+                Assert.Equal(1, fixture.CallCount);
+            }
+        }
+
         [Fact]
         public async Task GetFeaturedAppsAsync_MissingStatusOrData_ThrowsBadRequest()
         {
