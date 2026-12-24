@@ -1,38 +1,32 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-
+about: Report a problem
+title: "fix(<scope>): <what is wrong>"
+labels: bug
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+## What happens
 
-**To Reproduce**
-Steps to reproduce the behavior:
+<!-- What you see. For a failed call, name the method. -->
 
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+## Steps to reproduce
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+<!-- A short code example. Remove your Steam Web API key first. -->
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+1.
 
-**Desktop (please complete the following information):**
+## Expected result
 
- - OS: [e.g. iOS]
- - Browser [e.g. chrome, safari]
- - Version [e.g. 22]
+<!-- What you expected instead. -->
 
-**Smartphone (please complete the following information):**
+## Version or commit
 
- - Device: [e.g. iPhone6]
- - OS: [e.g. iOS8.1]
- - Browser [e.g. stock browser, safari]
- - Version [e.g. 22]
+<!-- The package version or the commit where it happens. Write "unknown" if you do not know it. -->
 
-**Additional context**
-Add any other context about the problem here.
+## Environment
+
+<!-- The OS and the .NET version. -->
+
+## Logs
+
+<!-- The exception text with the lines that matter. Remove each secret. -->

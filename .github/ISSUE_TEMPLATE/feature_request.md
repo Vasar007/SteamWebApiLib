@@ -1,17 +1,18 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
-
+about: Suggest an idea
+title: "feat(<scope>): <what a caller can do>"
+labels: enhancement
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+## Problem
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+<!-- What you want to do with the library, and what stops you now. -->
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+## Proposal
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+<!-- The call that you would like to write. Link the Steam documentation if there is any. -->
+
+## Alternatives
+
+<!-- What you do today instead. -->
