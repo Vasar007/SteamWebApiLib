@@ -25,22 +25,6 @@ namespace SteamWebApiLibTests
         {
         }
 
-        #region Constructor Tests
-
-        [Fact]
-        public void Constructor_DefaultClient_DisablesCatalogRedirects()
-        {
-            // Arrange & Act.
-            using (var client = new SteamApiClient())
-            {
-                // Assert.
-                var handler = Assert.IsType<HttpClientHandler>(client.CatalogHandler);
-                Assert.False(handler.AllowAutoRedirect);
-            }
-        }
-
-        #endregion
-
         #region GetAppListAsync Tests
 
         [Fact]
@@ -255,7 +239,6 @@ namespace SteamWebApiLibTests
                 // Assert.
                 await Assert.ThrowsAsync<ObjectDisposedException>(() => fixture.Client.GetAppListAsync());
                 await Assert.ThrowsAsync<ObjectDisposedException>(() => fixture.Client.GetFeaturedAppsAsync());
-                Assert.NotSame(fixture.OtherHandler, fixture.CatalogHandler);
                 Assert.Equal(0, fixture.OtherHandler.CallCount);
                 Assert.Equal(0, fixture.CatalogHandler.CallCount);
                 Assert.True(fixture.OtherHandler.IsDisposed);

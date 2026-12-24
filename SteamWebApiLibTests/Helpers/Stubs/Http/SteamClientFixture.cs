@@ -19,17 +19,19 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
         }
 
         internal SteamClientFixture(StubHttpMessageHandler handler, SteamApiConfig? config)
+            : this(handler, StubHttpMessageHandler.Unexpected(), handler, config)
         {
-            _handler = handler;
-            try
-            {
-                Client = new SteamApiClient(config, handler);
-            }
-            catch
-            {
-                handler.Dispose();
-                throw;
-            }
+        }
+
+        private SteamClientFixture(
+            StubHttpMessageHandler store,
+            StubHttpMessageHandler catalog,
+            StubHttpMessageHandler expected,
+            SteamApiConfig? config
+        )
+        {
+            _handler = expected;
+            Client = SteamApiClient.CreateWithHandlers(config ?? new SteamApiConfig(), store, catalog);
         }
 
         public static SteamClientFixture ForResponse(String expectedUrl, String response, Int32? id = null)
@@ -56,7 +58,7 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             {
                 HeadersReady = headersReady ?? Task.CompletedTask,
             };
-            return new SteamClientFixture(catalog, config);
+            return new SteamClientFixture(StubHttpMessageHandler.Unexpected(), catalog, catalog, config);
         }
 
         public void Dispose()

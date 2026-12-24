@@ -41,20 +41,12 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
                     _requests.Add(request);
                     return _pages.Dequeue();
                 });
-                if (_otherReplies.Count == 0)
+                OtherHandler = new StubHttpMessageHandler(request =>
                 {
-                    Client = new SteamApiClient(config, CatalogHandler);
-                    OtherHandler = CatalogHandler;
-                }
-                else
-                {
-                    OtherHandler = new StubHttpMessageHandler(request =>
-                    {
-                        _requests.Add(request);
-                        return _otherReplies.Dequeue();
-                    });
-                    Client = new SteamApiClient(config, OtherHandler, CatalogHandler);
-                }
+                    _requests.Add(request);
+                    return _otherReplies.Dequeue();
+                });
+                Client = SteamApiClient.CreateWithHandlers(config, OtherHandler, CatalogHandler);
             }
             catch
             {

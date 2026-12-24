@@ -38,6 +38,14 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             _respond = respond;
         }
 
+        /// <summary>
+        /// Fills the transport that a test does not expect the client to use.
+        /// </summary>
+        public static StubHttpMessageHandler Unexpected()
+        {
+            return new StubHttpMessageHandler(request => throw new InvalidOperationException("Unexpected request: " + request.RequestUri));
+        }
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken
