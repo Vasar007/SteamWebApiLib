@@ -1,4 +1,5 @@
-﻿using Newtonsoft.Json;
+﻿using System.Linq;
+using Newtonsoft.Json;
 
 namespace SteamWebApiLib.Models.Common
 {
@@ -37,7 +38,8 @@ namespace SteamWebApiLib.Models.Common
 
         /// <inheritdoc/>
         public override string ToString() => string.Join(
-            ",", Windows ? "Windows" : null, Linux ? "Linux" : null, Mac ? "Mac" : null
+            ",",
+            new[] { Windows ? "Windows" : null, Linux ? "Linux" : null, Mac ? "Mac" : null }.Where(name => name != null)
         );
 
         #endregion
