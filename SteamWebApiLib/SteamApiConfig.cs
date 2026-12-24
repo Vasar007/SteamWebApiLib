@@ -1,4 +1,6 @@
-﻿namespace SteamWebApiLib
+﻿using System;
+
+namespace SteamWebApiLib
 {
     /// <summary>
     /// Configures the Steam endpoints, catalog key and retry delays.
@@ -35,6 +37,12 @@
         /// The base for retry delays in seconds. A base of 2 gives delays of 2, 4 and 8 seconds for three retries.
         /// </summary>
         public int RetryBackoffExponent { get; set; } = 2;
+
+        /// <summary>
+        /// The time limit for the headers of each attempt, and again for the body of the final response.
+        /// The client reads it once, at its creation. Use a positive time below 25 days or <see cref="System.Threading.Timeout.InfiniteTimeSpan"/>.
+        /// </summary>
+        public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
 
 
         /// <summary>

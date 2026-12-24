@@ -26,7 +26,7 @@ namespace SteamWebApiLib
     /// <summary>
     /// Sends requests to Steam and retries HTTP responses with a status of 500 or higher.
     /// The client adds no attempt after a transport error or cancellation.
-    /// The limit is 100 seconds for the headers of each attempt and 100 more for the body.
+    /// <see cref="SteamApiConfig.Timeout"/> limits the headers of each attempt and then the body.
     /// </summary>
     public sealed class SteamApiClient : IDisposable
     {
@@ -53,6 +53,7 @@ namespace SteamWebApiLib
         /// Creates a reusable client for Steam requests.
         /// </summary>
         /// <param name="config">Client settings. Pass null to use the defaults.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><see cref="SteamApiConfig.Timeout"/> is out of range.</exception>
         public SteamApiClient(SteamApiConfig? config = null)
             : this(config ?? new SteamApiConfig(), new HttpClientHandler(), CreateCatalogHandler())
         {
@@ -70,8 +71,8 @@ namespace SteamWebApiLib
             _config = config;
             _handler = handler;
             _catalogHandler = catalogHandler;
-            _httpClient = new HttpClient(handler);
-            _catalogClient = new HttpClient(catalogHandler);
+            _httpClient = new HttpClient(handler) { Timeout = config.Timeout };
+            _catalogClient = new HttpClient(catalogHandler) { Timeout = config.Timeout };
         }
 
         /// <summary>
@@ -88,6 +89,7 @@ namespace SteamWebApiLib
         /// </remarks>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         /// <exception cref="ArgumentException">The chains overlap, are incomplete or allow catalog redirects or cookies.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><see cref="SteamApiConfig.Timeout"/> is out of range.</exception>
         public static SteamApiClient CreateWithHandlers(
             SteamApiConfig config,
             HttpMessageHandler handler,
