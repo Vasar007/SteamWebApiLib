@@ -94,18 +94,36 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
         public const Int32 VotesUp = 3;
         public const Int32 VotesFunny = 2;
         public const Int32 CommentCount = 1;
+        public const Int32 CriticalReviewId = 8124;
+        public const Int32 GiftReviewId = 8125;
+        public const Int32 AuthorReviews = 13;
+        public const Int32 ReviewScore = 8;
+        public const String ReviewScoreDescription = "Very Positive";
+        public const Int32 TotalPositive = 1154;
+        public const Int32 TotalNegative = 112;
+        public const Int32 TotalReviews = 1266;
 
         public static readonly String Reviews = FormattableString.Invariant($@"{{
-            ""success"": 1, ""query_summary"": {{ ""num_reviews"": 1 }},
-            ""reviews"": [{{
-                ""recommendationid"": ""{RecommendationId}"", ""author"": {{
-                    ""steamid"": ""{AuthorSteamId}"", ""playtime_forever"": 183, ""playtime_last_two_weeks"": 47,
-                    ""last_played"": 1609459207
+            ""response"": {{
+                ""query_summary"": {{
+                    ""num_reviews"": 3, ""review_score"": {ReviewScore}, ""review_score_desc"": ""{ReviewScoreDescription}"",
+                    ""total_positive"": {TotalPositive}, ""total_negative"": {TotalNegative}, ""total_reviews"": {TotalReviews}
                 }},
-                ""timestamp_created"": 1609459260, ""timestamp_updated"": 1609545723,
-                ""language"": ""english"", ""review"": ""I liked the new map."",
-                ""voted_up"": true, ""votes_up"": {VotesUp}, ""votes_funny"": {VotesFunny}, ""comment_count"": {CommentCount}
-            }}]
+                ""reviews"": [{{
+                    ""recommendationid"": ""{RecommendationId}"", ""author"": {{
+                        ""steamid"": ""{AuthorSteamId}"", ""playtime_forever"": 183, ""playtime_last_two_weeks"": 47,
+                        ""last_played"": 1609459207
+                    }},
+                    ""timestamp_created"": 1609459260, ""timestamp_updated"": 1609545723,
+                    ""language"": ""english"", ""review"": ""I liked the new map."", ""weighted_vote_score"": 0.5,
+                    ""steam_purchase"": true, ""voted_up"": true, ""votes_up"": {VotesUp}, ""votes_funny"": {VotesFunny}, ""comment_count"": {CommentCount}
+                }}, {{
+                    ""recommendationid"": ""{CriticalReviewId}"", ""author"": {{ ""steamid"": ""{AuthorSteamId}"", ""num_reviews"": {AuthorReviews} }},
+                    ""steam_purchase"": true, ""voted_up"": false, ""received_for_free"": false, ""written_during_early_access"": true
+                }}, {{
+                    ""recommendationid"": ""{GiftReviewId}"", ""steam_purchase"": false, ""voted_up"": true, ""received_for_free"": true
+                }}]
+            }}
         }}");
 
         public const String AppType = "game";

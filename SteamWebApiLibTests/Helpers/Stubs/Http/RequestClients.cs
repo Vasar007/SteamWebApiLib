@@ -13,18 +13,6 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             return new SteamClientFixture(new StubHttpMessageHandler(expectedUrl, json), config: null);
         }
 
-        public static SteamClientFixture ReviewPages(String firstUrl, String nextUrl, String cursor)
-        {
-            var urls = new Queue<String>(new[] { firstUrl, nextUrl });
-            var page = @"{""success"":1,""reviews"":[],""cursor"":""" + cursor + @"""}";
-            var handler = new StubHttpMessageHandler(request =>
-            {
-                StubHttpMessageHandler.AssertUrl(urls.Dequeue(), request);
-                return StubHttpMessageHandler.Json(page);
-            });
-            return new SteamClientFixture(handler, StoreConfig());
-        }
-
         public static SteamClientFixture StorePages(Int32 appId, out IReadOnlyList<String> queries)
         {
             var recorded = new List<String>();

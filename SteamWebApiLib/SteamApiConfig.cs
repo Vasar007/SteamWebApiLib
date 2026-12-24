@@ -6,7 +6,7 @@
     public sealed class SteamApiConfig
     {
         /// <summary>
-        /// The Web API address for news. Catalog requests require the default HTTPS origin.
+        /// The Web API address for news and reviews. Catalog requests require the default HTTPS origin.
         /// </summary>
         public string SteamPoweredBaseUrl { get; set; } = "https://api.steampowered.com";
 

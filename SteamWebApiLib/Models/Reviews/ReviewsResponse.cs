@@ -15,7 +15,8 @@ namespace SteamWebApiLib.Models.Reviews
         public string? Cursor { get; set; }
 
         /// <summary>
-        /// The counts and rating for this query.
+        /// The counts and rating for this query. Steam sends the rating and totals only with the
+        /// first page and only for <see cref="ReviewType.All"/>.
         /// </summary>
         [JsonProperty("query_summary")]
         public ReviewQuerySummary? QuerySummary { get; set; }

@@ -19,8 +19,6 @@ namespace SteamWebApiLibTests
         private static readonly String PackageUrl = $"{Store}/api/packagedetails?packageids={RequestedId}";
         private static readonly String NewsUrl =
             $"https://api.steampowered.com/ISteamNews/GetNewsForApp/v0002/?format=json&appid={RequestedId}";
-        private static readonly String ReviewsUrl =
-            $"{Store}/appreviews/{RequestedId}?json=1&filter=all&language=all&review_type=all&purchase_type=all";
 
         public ClientResponseTests()
         {
@@ -186,21 +184,38 @@ namespace SteamWebApiLibTests
 
         #region GetReviewsAsync Tests
 
+        [Fact]
+        public async Task GetReviewsAsync_EmptyListWithZeroCount_ReturnsEmptyPage()
+        {
+            // Arrange.
+            const String body = @"{""response"":{""query_summary"":{""num_reviews"":0},""reviews"":[],""cursor"":""next""}}";
+            using (var fixture = new ReviewsFixture(body))
+            {
+                // Act.
+                var page = await fixture.Client.GetReviewsAsync(new GetReviewsRequest(RequestedId));
+
+                // Assert.
+                Assert.NotNull(page.Reviews);
+                Assert.Empty(page.Reviews);
+                Assert.Equal("next", page.Cursor);
+            }
+        }
+
         [Theory]
         [ClassData(typeof(InvalidReviewsCases))]
-        public async Task GetReviewsAsync_MissingSuccessOrReviews_ThrowsBadRequest(String problem)
+        public async Task GetReviewsAsync_ResponseWithoutPage_ThrowsBadRequest(String problem)
         {
             // Arrange.
             var body = InvalidReviewsCases.GetBody(problem);
             var request = new GetReviewsRequest(RequestedId);
 
-            using (var fixture = ResponseFixture.ForJson(ReviewsUrl, body))
+            using (var fixture = new ReviewsFixture(body))
             {
                 // Act & Assert.
                 await Assert.ThrowsAsync<SteamApiBadRequestException>(
                     () => fixture.Client.GetReviewsAsync(request)
                 );
-                Assert.Equal(1, fixture.CallCount);
+                Assert.Single(fixture.Inputs);
             }
         }
 
