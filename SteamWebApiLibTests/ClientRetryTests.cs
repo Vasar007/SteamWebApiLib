@@ -96,7 +96,8 @@ namespace SteamWebApiLibTests
                 // Assert.
                 Assert.True(await RetryFixture.CompletesWithinAsync(pending, CancellationTimeout));
                 Assert.True(fixture.ActiveRequestCanceled);
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+                var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+                Assert.Equal(fixture.Caller.Token, error.CancellationToken);
                 Assert.Equal(1, fixture.CallCount);
             }
         }
@@ -118,7 +119,29 @@ namespace SteamWebApiLibTests
 
                 // Assert.
                 Assert.True(await RetryFixture.CompletesWithinAsync(pending, CancellationTimeout));
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+                var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+                Assert.Equal(fixture.Caller.Token, error.CancellationToken);
+                Assert.Equal(1, fixture.CallCount);
+            }
+        }
+
+        [Fact]
+        public async Task GetFeaturedAppsAsync_DisposedDuringBackoff_CancelsTheDelay()
+        {
+            // Arrange.
+            var replies = new[] { HttpStatusCode.ServiceUnavailable };
+            using (var fixture = RetryFixture.WithResponses(replies, backoffSeconds: 30))
+            {
+                var pending = fixture.Client.GetFeaturedAppsAsync(fixture.Caller.Token);
+                Assert.False(pending.IsCompleted);
+
+                // Act.
+                fixture.Client.Dispose();
+
+                // Assert.
+                Assert.True(await RetryFixture.CompletesWithinAsync(pending, CancellationTimeout));
+                var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+                Assert.True(error.CancellationToken.IsCancellationRequested);
                 Assert.Equal(1, fixture.CallCount);
             }
         }

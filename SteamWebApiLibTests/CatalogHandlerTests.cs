@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using SteamWebApiLib;
@@ -114,6 +115,22 @@ namespace SteamWebApiLibTests
         }
 
         [Fact]
+        public async Task Dispose_ReleasesBothHandlersIfACancellationCallbackThrows()
+        {
+            var content = new PendingContent("{}") { ThrowOnCancel = true };
+            var ordinary = new HandlerProbe(CreateOrdinaryTransport()) { Respond = () => new HttpResponseMessage { Content = content } };
+            var catalog = new HandlerProbe(CreateCatalogTransport());
+            using var client = CreateClient(ordinary, catalog);
+            var pending = client.GetFeaturedAppsAsync();
+
+            Assert.Throws<AggregateException>(client.Dispose);
+
+            Assert.True(ordinary.IsDisposed);
+            Assert.True(catalog.IsDisposed);
+            await Assert.ThrowsAsync<TaskCanceledException>(() => pending);
+        }
+
+        [Fact]
         public void Dispose_OwnsBothIndependentChains()
         {
             var ordinary = new HandlerProbe(CreateOrdinaryTransport());
@@ -136,6 +153,24 @@ namespace SteamWebApiLibTests
             transport.AllowAutoRedirect = true;
 
             await Assert.ThrowsAsync<ArgumentException>("catalogHandler", () => client.GetAppListAsync());
+        }
+
+        [Fact]
+        public async Task GetAppListAsync_RejectsRedirectsEnabledBeforeARetry()
+        {
+            var transport = CreateCatalogTransport();
+            var catalog = new HandlerProbe(transport)
+            {
+                Respond = () =>
+                {
+                    transport.AllowAutoRedirect = true;
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                },
+            };
+            using var client = CreateClient(CreateOrdinaryTransport(), catalog);
+
+            await Assert.ThrowsAsync<ArgumentException>("catalogHandler", () => client.GetAppListAsync());
+            Assert.Equal(1, catalog.CallCount);
         }
     }
 }

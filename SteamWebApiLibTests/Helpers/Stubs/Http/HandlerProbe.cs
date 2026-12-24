@@ -9,6 +9,8 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
     {
         public Boolean IsDisposed { get; private set; }
         public Boolean ThrowOnDispose { get; init; }
+        public Func<HttpResponseMessage>? Respond { get; init; }
+        public Int32 CallCount { get; private set; }
 
         public HandlerProbe()
         {
@@ -24,7 +26,13 @@ namespace SteamWebApiLibTests.Helpers.Stubs.Http
             CancellationToken cancellationToken
         )
         {
-            throw new InvalidOperationException("The client sent a request before validating its handlers.");
+            CallCount++;
+            if (Respond == null)
+            {
+                throw new InvalidOperationException("The client sent a request before validating its handlers.");
+            }
+
+            return Task.FromResult(Respond());
         }
 
         protected override void Dispose(Boolean disposing)

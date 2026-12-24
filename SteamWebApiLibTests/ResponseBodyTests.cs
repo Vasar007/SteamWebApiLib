@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using SteamWebApiLib.Exceptions;
 using SteamWebApiLib.Models.Requests;
+using SteamWebApiLibTests.Helpers;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
 using SteamWebApiLibTests.TestCases;
 using Xunit;
@@ -16,6 +19,8 @@ namespace SteamWebApiLibTests
 {
     public sealed class ResponseBodyTests
     {
+        private static readonly TimeSpan Watchdog = TimeSpan.FromSeconds(10);
+
         public ResponseBodyTests()
         {
         }
@@ -175,6 +180,155 @@ namespace SteamWebApiLibTests
             }
         }
 
+        [Theory]
+        [ClassData(typeof(TextRouteCases))]
+        public async Task Requests_LateHeaders_ContinueOutsideTheUiContext(String route)
+        {
+            // Arrange.
+            const String text = "Game";
+            var context = new UiContext();
+            var headers = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (var fixture = ResponseFixture.ForLateHeaders(TextRouteCases.GetBody(route, text), headers.Task))
+            {
+                // Act.
+                var pending = context.Start(() => TextRouteCases.ReadTextAsync(route, fixture.Client));
+                headers.SetResult();
+                var actual = await pending;
+
+                // Assert.
+                Assert.Equal(text, actual);
+                Assert.Equal(0, context.CallbackCount);
+            }
+        }
+
+        [Fact]
+        public async Task GetAppListAsync_LateHeaders_ContinueOutsideTheUiContext()
+        {
+            // Arrange.
+            var context = new UiContext();
+            var headers = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (var fixture = SteamClientFixture.ForCatalog(
+                CatalogFixture.CatalogUrl,
+                SteamResponses.AppList,
+                CatalogFixture.TestKey,
+                headers.Task
+            ))
+            {
+                // Act.
+                var pending = context.Start(() => fixture.Client.GetAppListAsync());
+                headers.SetResult();
+                await pending;
+
+                // Assert.
+                Assert.Equal(0, context.CallbackCount);
+            }
+        }
+
+        [Theory]
+        [ClassData(typeof(TextRouteCases))]
+        public async Task Requests_LateBody_ContinueOutsideTheUiContext(String route)
+        {
+            // Arrange.
+            const String text = "Game";
+            var context = new UiContext();
+            var content = new PendingContent(TextRouteCases.GetBody(route, text));
+            using (var fixture = ResponseFixture.ForContent(content))
+            {
+                // Act.
+                var pending = context.Start(() => TextRouteCases.ReadTextAsync(route, fixture.Client));
+                content.Release();
+                var actual = await pending;
+
+                // Assert.
+                Assert.Equal(text, actual);
+                Assert.Equal(0, context.CallbackCount);
+            }
+        }
+
+        [Theory]
+        [ClassData(typeof(TextRouteCases))]
+        public async Task Requests_BrokenErrorBody_RetryAndReturnTheNextResponse(String route)
+        {
+            // Arrange.
+            const String text = "Game";
+            using (var fixture = ResponseFixture.ForReplies(BrokenError(), Success(route, text)))
+            {
+                // Act.
+                var actual = await TextRouteCases.ReadTextAsync(route, fixture.Client);
+
+                // Assert.
+                Assert.Equal(text, actual);
+                Assert.Equal(2, fixture.CallCount);
+            }
+        }
+
+        [Theory]
+        [ClassData(typeof(TextRouteCases))]
+        public async Task Requests_BrokenErrorBodyAfterLastRetry_ReportStatus(String route)
+        {
+            // Arrange.
+            using (var fixture = ResponseFixture.ForReplies(BrokenError(), BrokenError()))
+            {
+                // Act & Assert.
+                var error = await Assert.ThrowsAsync<HttpRequestException>(
+                    () => TextRouteCases.ReadTextAsync(route, fixture.Client)
+                );
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, error.StatusCode);
+                Assert.Equal(2, fixture.CallCount);
+            }
+        }
+
+        [Theory]
+        [ClassData(typeof(TextRouteCases))]
+        public async Task Requests_BrokenSuccessfulBody_FailWithoutRetry(String route)
+        {
+            // Arrange.
+            var broken = new HttpResponseMessage { Content = new BrokenContent() };
+            using (var fixture = ResponseFixture.ForReplies(broken, Success(route, "Game")))
+            {
+                // Act & Assert.
+                await Assert.ThrowsAsync<HttpRequestException>(() => TextRouteCases.ReadTextAsync(route, fixture.Client));
+                Assert.Equal(1, fixture.CallCount);
+            }
+        }
+
+        [Fact]
+        public async Task GetFeaturedAppsAsync_CanceledDuringBody_ReportsTheCallerToken()
+        {
+            // Arrange.
+            using (var caller = new CancellationTokenSource())
+            using (var fixture = ResponseFixture.ForContent(new PendingContent("{}")))
+            {
+                var pending = fixture.Client.GetFeaturedAppsAsync(caller.Token);
+
+                // Act.
+                caller.Cancel();
+
+                // Assert.
+                var error = await Assert.ThrowsAsync<TaskCanceledException>(() => pending.WaitAsync(Watchdog));
+                Assert.Equal(caller.Token, error.CancellationToken);
+                Assert.IsType<IOException>(error.GetBaseException());
+            }
+        }
+
+        [Fact]
+        public async Task GetFeaturedAppsAsync_DisposedDuringBody_CancelsTheRead()
+        {
+            // Arrange.
+            using (var fixture = ResponseFixture.ForContent(new PendingContent("{}")))
+            {
+                var pending = fixture.Client.GetFeaturedAppsAsync();
+
+                // Act.
+                fixture.Client.Dispose();
+
+                // Assert.
+                var error = await Assert.ThrowsAsync<TaskCanceledException>(() => pending.WaitAsync(Watchdog));
+                Assert.True(error.CancellationToken.IsCancellationRequested);
+                Assert.IsType<IOException>(error.GetBaseException());
+            }
+        }
+
         [Fact]
         public async Task GetReviewsAsync_RepeatedList_KeepsTheLastOne()
         {
@@ -189,6 +343,16 @@ namespace SteamWebApiLibTests
                 Assert.NotNull(page.Reviews);
                 Assert.Equal("Second", Assert.Single(page.Reviews).Comment);
             }
+        }
+
+        private static HttpResponseMessage BrokenError()
+        {
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new BrokenContent() };
+        }
+
+        private static HttpResponseMessage Success(String route, String text)
+        {
+            return StubHttpMessageHandler.Json(TextRouteCases.GetBody(route, text));
         }
     }
 }

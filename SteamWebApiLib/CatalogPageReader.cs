@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.IO;
 using System.Threading;
 using Newtonsoft.Json;
 using SteamWebApiLib.Exceptions;
@@ -11,27 +10,23 @@ namespace SteamWebApiLib
     {
         private const string InvalidPage = "Steam returned an incomplete catalog page.";
 
-        internal static int Read(Stream stream, string? charset, List<SteamAppBriefInfo> apps, int cursor,
-            CancellationToken token)
+        internal static int Read(JsonReader reader, List<SteamAppBriefInfo> apps, int cursor, CancellationToken token)
         {
-            using (var reader = ResponseReader.Open(stream, charset))
+            try
             {
-                try
+                int? next = null;
+                reader.Read();
+                foreach (var field in JsonObjectFields.Read(reader, new HashSet<string>()))
                 {
-                    int? next = null;
-                    reader.Read();
-                    foreach (var field in JsonObjectFields.Read(reader, new HashSet<string>()))
-                    {
-                        if (field == "error") throw new SteamApiBadRequestException(InvalidPage);
-                        if (field == "response") next = ReadResponse(reader, apps, cursor, token);
-                    }
-                    if (!next.HasValue || reader.Read()) throw new SteamApiBadRequestException(InvalidPage);
-                    return next.Value;
+                    if (field == "error") throw new SteamApiBadRequestException(InvalidPage);
+                    if (field == "response") next = ReadResponse(reader, apps, cursor, token);
                 }
-                catch (JsonException)
-                {
-                    throw new SteamApiBadRequestException(InvalidPage);
-                }
+                if (!next.HasValue || reader.Read()) throw new SteamApiBadRequestException(InvalidPage);
+                return next.Value;
+            }
+            catch (JsonException)
+            {
+                throw new SteamApiBadRequestException(InvalidPage);
             }
         }
 
