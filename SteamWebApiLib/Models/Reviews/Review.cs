@@ -60,13 +60,13 @@ namespace SteamWebApiLib.Models.Reviews
         public bool VotedUp { get; set; }
 
         /// <summary>
-        /// The number of helpful votes.
+        /// The number of helpful votes. Zero can also mean a number above <see cref="int.MaxValue"/>.
         /// </summary>
         [JsonProperty("votes_up")]
         public int VotesUp { get; set; }
 
         /// <summary>
-        /// The number of funny votes.
+        /// The number of funny votes. Zero can also mean a number above <see cref="int.MaxValue"/>.
         /// </summary>
         [JsonProperty("votes_funny")]
         public int VotesFunny { get; set; }
@@ -78,7 +78,7 @@ namespace SteamWebApiLib.Models.Reviews
         public float WeightedVoteScore { get; set; }
 
         /// <summary>
-        /// The number of comments on the review.
+        /// The number of comments on the review. Zero can also mean a number above <see cref="int.MaxValue"/>.
         /// </summary>
         [JsonProperty("comment_count")]
         public int CommentCount { get; set; }

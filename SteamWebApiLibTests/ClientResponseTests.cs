@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
 using SteamWebApiLib.Exceptions;
 using SteamWebApiLib.Models.Requests;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
@@ -76,6 +77,38 @@ namespace SteamWebApiLibTests
                     () => fixture.Client.GetSteamAppAsync(RequestedId)
                 );
                 Assert.Equal(1, fixture.CallCount);
+            }
+        }
+
+        [Fact]
+        public async Task GetSteamAppAsync_RequiredAgeWithoutWholeNumber_RejectsResponse()
+        {
+            // Arrange.
+            foreach (var age in new[] { @"""Mature""", @"""17.5""", @"""2024-01-01T10:00:00Z""", "1.5", "true", @"""-1+""" })
+            {
+                var body = @"{""$id"":{""success"":true,""data"":{""steam_appid"":$id,""required_age"":" + age + "}}}";
+                using (var fixture = ResponseFixture.ForJson(AppUrl, body, RequestedId))
+                {
+                    // Act & Assert.
+                    await Assert.ThrowsAnyAsync<JsonException>(() => fixture.Client.GetSteamAppAsync(RequestedId));
+                }
+            }
+        }
+
+        [Theory]
+        [ClassData(typeof(RequiredAgeCases))]
+        public async Task GetSteamAppAsync_UnusualRequiredAge_KeepsAppDetails(String json, Int32 expected)
+        {
+            // Arrange.
+            var body = @"{""$id"":{""success"":true,""data"":{""required_age"":" + json + @",""steam_appid"":$id}}}";
+            using (var fixture = ResponseFixture.ForJson(AppUrl, body, RequestedId))
+            {
+                // Act.
+                var app = await fixture.Client.GetSteamAppAsync(RequestedId);
+
+                // Assert.
+                Assert.Equal(expected, app.RequiredAge);
+                Assert.Contains($@"""required_age"":{expected},", JsonConvert.SerializeObject(app));
             }
         }
 
@@ -215,6 +248,43 @@ namespace SteamWebApiLibTests
                     () => fixture.Client.GetReviewsAsync(request)
                 );
                 Assert.Single(fixture.Inputs);
+            }
+        }
+
+        [Theory]
+        [ClassData(typeof(ReviewCounterCases))]
+        public async Task GetReviewsAsync_CounterOutsideInt32_KeepsReviewPage(String json, Int32 expected)
+        {
+            // Arrange.
+            var body = @"{""response"":{""reviews"":[{""votes_up"":$n,""votes_funny"":$n,""comment_count"":$n,""review"":""Fun""}]}}";
+            using (var fixture = new ReviewsFixture(body.Replace("$n", json)))
+            {
+                // Act.
+                var page = await fixture.Client.GetReviewsAsync(new GetReviewsRequest(RequestedId));
+
+                // Assert.
+                Assert.NotNull(page.Reviews);
+                var review = Assert.Single(page.Reviews);
+                Assert.Equal(expected, review.VotesUp);
+                Assert.Equal(expected, review.VotesFunny);
+                Assert.Equal(expected, review.CommentCount);
+                Assert.Equal("Fun", review.Comment);
+            }
+        }
+
+        [Fact]
+        public async Task GetReviewsAsync_CounterWithoutNumber_RejectsResponse()
+        {
+            // Arrange.
+            foreach (var value in new[] { @"{""voted_up"":true}", @"""12bad""", "true", "1.5", "null" })
+            {
+                using (var fixture = new ReviewsFixture(@"{""response"":{""reviews"":[{""votes_up"":" + value + "}]}}"))
+                {
+                    // Act & Assert.
+                    await Assert.ThrowsAnyAsync<JsonException>(
+                        () => fixture.Client.GetReviewsAsync(new GetReviewsRequest(RequestedId))
+                    );
+                }
             }
         }
 

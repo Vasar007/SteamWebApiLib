@@ -103,8 +103,12 @@ namespace SteamWebApiLib
 
         private static JsonSerializer CreateSerializer()
         {
-            // The last value of a repeated field replaces the earlier one instead of a merge.
-            return new JsonSerializer { ObjectCreationHandling = ObjectCreationHandling.Replace };
+            return new JsonSerializer
+            {
+                ContractResolver = ResponseContractResolver.Instance,
+                // The last value of a repeated field replaces the earlier one instead of a merge.
+                ObjectCreationHandling = ObjectCreationHandling.Replace,
+            };
         }
 
         /// <summary>
