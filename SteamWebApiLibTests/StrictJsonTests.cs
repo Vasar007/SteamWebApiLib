@@ -1,8 +1,10 @@
 using System;
+using System.Net.Http;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using SteamWebApiLibTests.Helpers;
 using SteamWebApiLibTests.Helpers.Stubs.Http;
+using SteamWebApiLibTests.TestCases;
 using Xunit;
 
 namespace SteamWebApiLibTests
@@ -51,6 +53,28 @@ namespace SteamWebApiLibTests
                 // Act & Assert.
                 await Assert.ThrowsAsync<JsonReaderException>(() => trailing.Client.GetSteamAppAsync(id));
                 Assert.Equal(1, trailing.CallCount);
+            }
+        }
+
+        #endregion
+
+        #region Host Settings Tests
+
+        [Theory]
+        [ClassData(typeof(TextRouteCases))]
+        public async Task Requests_StrictJson_IgnoreNewSteamFields(String route)
+        {
+            // Arrange.
+            const String text = "Game";
+            var content = new StringContent(TextRouteCases.GetBody(route, text));
+            using (new StrictJsonScope())
+            using (var fixture = ResponseFixture.ForContent(content))
+            {
+                // Act.
+                var actual = await TextRouteCases.ReadTextAsync(route, fixture.Client);
+
+                // Assert.
+                Assert.Equal(text, actual);
             }
         }
 

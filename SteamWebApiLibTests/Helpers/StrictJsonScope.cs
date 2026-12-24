@@ -10,7 +10,11 @@ namespace SteamWebApiLibTests.Helpers
         public StrictJsonScope()
         {
             _previous = JsonConvert.DefaultSettings;
-            JsonConvert.DefaultSettings = () => new JsonSerializerSettings { CheckAdditionalContent = true };
+            JsonConvert.DefaultSettings = () => new JsonSerializerSettings
+            {
+                CheckAdditionalContent = true,
+                MissingMemberHandling = MissingMemberHandling.Error,
+            };
         }
 
         public void Dispose()

@@ -221,8 +221,7 @@ namespace SteamWebApiLib
             queryParameters.AppendParameter("input_json", CreateReviewsInput(request));
 
             var url = _config.SteamPoweredBaseUrl + "/IUserReviewsService/GetAppReviews/v1/" + queryParameters;
-            var json = await GetStringAsync(url, token);
-            var page = (JObject.Parse(json)["response"] as JObject)?.ToObject<ReviewsResponse>();
+            var page = await GetAsync(url, reader => ResponseReader.ReadField<ReviewsResponse>(reader, "response"), token);
             var count = page?.QuerySummary?.NumReviews;
             if (page == null || (page.Reviews == null && count != 0) || (page.Reviews is { Count: 0 } && count > 0))
             {
@@ -305,9 +304,7 @@ namespace SteamWebApiLib
             }
 
             var url = _config.SteamPoweredBaseUrl + "/ISteamNews/GetNewsForApp/v0002/" + queryParameters;
-            var json = await GetStringAsync(url, token);
-            var payload = JObject.Parse(json)["appnews"] as JObject;
-            var news = payload?.ToObject<SteamAppNews>();
+            var news = await GetAsync(url, reader => ResponseReader.ReadField<SteamAppNews>(reader, "appnews"), token);
             if (news?.AppId != appId || news.NewsItems == null)
             {
                 throw new SteamApiBadRequestException("Steam returned an invalid news response.");
@@ -364,8 +361,7 @@ namespace SteamWebApiLib
             }
 
             var url = _config.SteamStoreBaseUrl + "/api/appdetails" + queryParameters;
-            var json = await GetStringAsync(url, token);
-            var app = ReadDetails<SteamApp>(json, appId);
+            var app = await GetAsync(url, reader => ResponseReader.ReadDetails<SteamApp>(reader, appId), token);
             if (app.SteamAppId != appId)
             {
                 throw new SteamApiBadRequestException("Steam returned a different app ID.");
@@ -415,8 +411,7 @@ namespace SteamWebApiLib
             }
 
             var url = _config.SteamStoreBaseUrl + "/api/featured" + queryParameters;
-            var data = await GetStoreResponseAsync(url, "status", token);
-            var apps = data.ToObject<FeaturedApps>();
+            var apps = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedApps>, token);
             if (apps == null || (apps.FeaturedWin == null && apps.FeaturedMac == null &&
                 apps.FeaturedLinux == null && apps.LargeCapsules == null))
             {
@@ -468,8 +463,7 @@ namespace SteamWebApiLib
             }
 
             var url = _config.SteamStoreBaseUrl + "/api/featuredcategories" + queryParameters;
-            var data = await GetStoreResponseAsync(url, "status", token);
-            var categories = data.ToObject<FeaturedCategories>();
+            var categories = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedCategories>, token);
             if (categories == null || (categories.ComingSoon == null && categories.NewReleases == null &&
                 categories.TopSellers == null && categories.Specials == null && categories.Genres == null &&
                 categories.TrailerSlideshow == null))
@@ -527,63 +521,22 @@ namespace SteamWebApiLib
             }
 
             var url = _config.SteamStoreBaseUrl + "/api/packagedetails" + queryParameters;
-            var json = await GetStringAsync(url, token);
-            var package = ReadDetails<PackageInfo>(json, packageId);
+            var package = await GetAsync(url, reader => ResponseReader.ReadDetails<PackageInfo>(reader, packageId), token);
             package.SteamPackageId = packageId;
             return package;
         }
 
-        private async Task<string> GetStringAsync(string url, CancellationToken token)
+        private async Task<T> GetAsync<T>(string url, Func<JsonReader, T> read, CancellationToken token)
         {
             using (var response = await GetRetryPolicy().ExecuteAsync(ct => _httpClient.GetAsync(url, ct), token))
             {
                 response.EnsureSuccessStatusCode();
-                return await response.Content.ReadAsStringAsync();
-            }
-        }
-
-        private async Task<JObject> GetStoreResponseAsync(string url, string status, CancellationToken token)
-        {
-            var json = await GetStringAsync(url, token);
-            var data = JObject.Parse(json);
-            if (data[status]?.ToString() != "1")
-            {
-                throw new SteamApiBadRequestException("Steam did not return a successful response.");
-            }
-            return data;
-        }
-
-        private static T ReadDetails<T>(string json, int id) where T : class
-        {
-            const string invalid = "Steam did not return details for the requested ID.";
-            var key = id.ToString(CultureInfo.InvariantCulture);
-            using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None })
-            {
-                reader.Read();
-                T? data = null;
-                var success = false;
-                foreach (var entry in JsonObjectFields.Read(reader, new HashSet<string>()))
+                // Buffered bytes stay complete, even if a custom handler read the content stream before.
+                var body = await response.Content.ReadAsByteArrayAsync(token);
+                using (var reader = ResponseReader.Open(new MemoryStream(body), response.Content.Headers.ContentType?.CharSet))
                 {
-                    if (entry != key) continue;
-
-                    foreach (var field in JsonObjectFields.Read(reader, new HashSet<string>()))
-                    {
-                        if (field == "success")
-                        {
-                            success = reader.TokenType == JsonToken.Boolean && reader.Value is true;
-                            if (!success) throw new SteamApiBadRequestException(invalid);
-                        }
-                        else if (field == "data" && reader.TokenType == JsonToken.StartObject)
-                        {
-                            var serializer = JsonSerializer.CreateDefault();
-                            // The outer reader checks for trailing content after the entire response.
-                            serializer.CheckAdditionalContent = false;
-                            data = serializer.Deserialize<T>(reader);
-                        }
-                    }
+                    return read(reader);
                 }
-                if (!success || data == null || reader.Read()) throw new SteamApiBadRequestException(invalid);
-                return data;
             }
         }
 
