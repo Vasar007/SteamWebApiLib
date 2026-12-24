@@ -11,7 +11,7 @@ namespace SteamWebApiLibTests
 {
     public sealed class CatalogDeliveryTests
     {
-        private const String Catalog = "https://api.steampowered.com/IStoreService/GetAppList/v1/?include_games=true";
+        private const String Catalog = "https://api.steampowered.com/IStoreService/GetAppList/v1/?max_results=50000&include_games=true";
         private const String All = Catalog + "&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
         private const String Games = Catalog + "&include_dlc=false&include_software=false&include_videos=false&include_hardware=false";
         private const String NextPage = "&last_appid=10";

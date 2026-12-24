@@ -35,7 +35,8 @@ namespace SteamWebApiLib
         internal HttpMessageHandler CatalogHandler { get; }
 
         private const string CatalogOrigin = "https://api.steampowered.com";
-        private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/?include_games=true";
+        // Steam documents 50000 as the largest page. The default of 10000 needs about four times more requests.
+        private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/?max_results=50000&include_games=true";
         private const string AllCategories = "&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
         private const string GamesOnly = "&include_dlc=false&include_software=false&include_videos=false&include_hardware=false";
 
