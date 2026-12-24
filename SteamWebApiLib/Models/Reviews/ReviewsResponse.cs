@@ -27,6 +27,18 @@ namespace SteamWebApiLib.Models.Reviews
         [JsonProperty("reviews")]
         public IList<Review>? Reviews { get; set; }
 
+        /// <summary>
+        /// The number of reviews that match the whole query.
+        /// </summary>
+        [JsonProperty("total_matching")]
+        public long TotalMatching { get; set; }
+
+        /// <summary>
+        /// The days that Steam searched, or 0 for no limit. Steam sends it only with <see cref="ReviewFilter.All"/>.
+        /// </summary>
+        [JsonProperty("day_range_used")]
+        public int? DayRangeUsed { get; set; }
+
 
         /// <summary>
         /// Creates a new instance of <see cref="ReviewsResponse"/>.

@@ -42,6 +42,22 @@ namespace SteamWebApiLib.Models.Reviews
         /// </summary>
         public TimeSpan PlayTimeLastTwoWeeks => TimeSpan.FromMinutes(PlayTimeLastTwoWeeksInternal);
 
+        [JsonProperty("playtime_at_review")]
+        internal long PlayTimeAtReviewInternal { get; set; }
+
+        /// <summary>
+        /// Time that the reviewer had played the app when they wrote the review.
+        /// </summary>
+        public TimeSpan PlayTimeAtReview => TimeSpan.FromMinutes(PlayTimeAtReviewInternal);
+
+        [JsonProperty("deck_playtime_at_review")]
+        internal long DeckPlayTimeAtReviewInternal { get; set; }
+
+        /// <summary>
+        /// The part of <see cref="PlayTimeAtReview"/> on Steam Deck.
+        /// </summary>
+        public TimeSpan DeckPlayTimeAtReview => TimeSpan.FromMinutes(DeckPlayTimeAtReviewInternal);
+
         [JsonProperty("last_played")]
         internal int LastPlayedInternal { get; set; }
 
