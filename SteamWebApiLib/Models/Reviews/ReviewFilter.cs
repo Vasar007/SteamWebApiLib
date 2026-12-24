@@ -18,6 +18,11 @@
         /// <summary>
         /// Select recently updated reviews.
         /// </summary>
-        Updated
+        Updated,
+
+        /// <summary>
+        /// Select the reviews with the most funny votes first.
+        /// </summary>
+        Funny,
     }
 }

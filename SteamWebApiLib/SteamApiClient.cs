@@ -251,6 +251,14 @@ namespace SteamWebApiLib
             };
             if (!string.IsNullOrWhiteSpace(request.Language)) input["languages"] = new JArray(request.Language);
             if (request.DayRange.HasValue) input["day_range"] = request.DayRange.Value;
+            if (request.ReviewsPerPage.HasValue) input["num_per_page"] = request.ReviewsPerPage.Value;
+            if (request.IncludeOffTopicActivity) input["filter_offtopic_activity"] = false;
+            if (request.CreatedFrom.HasValue || request.CreatedTo.HasValue)
+            {
+                // Steam ignores a range if one side is missing or zero.
+                input["date_range_start"] = ToSteamTime(request.CreatedFrom ?? DateTimeOffset.MinValue, roundUp: true);
+                input["date_range_end"] = ToSteamTime(request.CreatedTo ?? DateTimeOffset.MaxValue, roundUp: false);
+            }
             if (!string.IsNullOrWhiteSpace(request.Cursor))
             {
                 input["cursor"] = request.Cursor;
@@ -260,6 +268,13 @@ namespace SteamWebApiLib
                 throw new NotSupportedException("Steam no longer supports a start offset. Use a cursor.");
             }
             return input.ToString(Formatting.None);
+        }
+
+        private static long ToSteamTime(DateTimeOffset time, bool roundUp)
+        {
+            var seconds = time.ToUnixTimeSeconds();
+            if (roundUp && time.Ticks % TimeSpan.TicksPerSecond != 0) seconds++;
+            return Math.Clamp(seconds, 1, uint.MaxValue);
         }
 
         /// <summary>

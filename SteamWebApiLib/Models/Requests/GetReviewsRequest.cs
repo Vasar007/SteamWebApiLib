@@ -1,4 +1,5 @@
-﻿using SteamWebApiLib.Models.Reviews;
+﻿using System;
+using SteamWebApiLib.Models.Reviews;
 
 namespace SteamWebApiLib.Models.Requests
 {
@@ -44,6 +45,26 @@ namespace SteamWebApiLib.Models.Requests
         /// The filter for how each reviewer obtained the app.
         /// </summary>
         public ReviewPurchaseType PurchaseType { get; set; }
+
+        /// <summary>
+        /// The number of reviews on a page. By default Steam returns 20. The largest page has 100.
+        /// </summary>
+        public int? ReviewsPerPage { get; set; }
+
+        /// <summary>
+        /// Skip reviews from before this time.
+        /// </summary>
+        public DateTimeOffset? CreatedFrom { get; set; }
+
+        /// <summary>
+        /// Skip reviews from after this time.
+        /// </summary>
+        public DateTimeOffset? CreatedTo { get; set; }
+
+        /// <summary>
+        /// Include the reviews that Steam marks as off-topic activity. By default Steam leaves them out.
+        /// </summary>
+        public bool IncludeOffTopicActivity { get; set; }
 
         /// <summary>
         /// The Steam app ID.
