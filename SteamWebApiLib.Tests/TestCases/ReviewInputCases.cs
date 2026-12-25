@@ -23,6 +23,11 @@ namespace SteamWebApiLib.Tests.TestCases
             yield return new ReviewInput("Offset of the first page", new GetReviewsRequest(AppId) { StartOffset = 0 }, DefaultInput);
 #pragma warning restore CS0618
             yield return new ReviewInput(
+                "Funny reviews",
+                new GetReviewsRequest(AppId) { Filter = ReviewFilter.Funny },
+                @"{""appid"":42,""filter"":3,""languages"":[""all""],""review_type"":0,""purchase_type"":1}"
+            );
+            yield return new ReviewInput(
                 "Recent negative reviews from Steam buyers",
                 new GetReviewsRequest(AppId)
                 {
