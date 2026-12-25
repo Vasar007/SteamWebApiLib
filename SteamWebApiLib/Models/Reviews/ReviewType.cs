@@ -2,6 +2,7 @@
 {
     /// <summary>
     /// Selects reviews by the author's recommendation.
+    /// The values are the codes of <see href="https://partner.steamgames.com/doc/webapi/IUserReviewsService#EUserReviewsReviewType">EUserReviewsReviewType</see>.
     /// </summary>
     public enum ReviewType
     {

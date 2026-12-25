@@ -60,6 +60,7 @@ namespace SteamWebApiLib
         private static int ReadCounter(JsonReader reader, JsonSerializer serializer)
         {
             // Steam documents uint32, but the model has Int32.
+            // https://partner.steamgames.com/doc/webapi/IUserReviewsService#GetAppReviews
             return reader.Value is BigInteger or > (long)int.MaxValue ? 0 : ReadInteger(reader, serializer);
         }
 

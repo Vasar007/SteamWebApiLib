@@ -58,6 +58,8 @@ namespace SteamWebApiLib
                                     app.Name = reader.Value as string;
                                 }
                             }
+                            // Steam sends the apps in the order of their IDs.
+                            // https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList
                             if (app.AppId <= cursor || app.Name == null) throw new SteamApiBadRequestException(InvalidPage);
                             apps.Add(app);
                             cursor = app.AppId;

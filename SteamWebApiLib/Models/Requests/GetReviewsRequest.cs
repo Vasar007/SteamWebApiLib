@@ -5,6 +5,7 @@ namespace SteamWebApiLib.Models.Requests
 {
     /// <summary>
     /// Options for a page of app reviews.
+    /// Steam documents these options in <see href="https://partner.steamgames.com/doc/webapi/IUserReviewsService#GetAppReviews">GetAppReviews</see>.
     /// </summary>
     public class GetReviewsRequest
     {
@@ -21,7 +22,7 @@ namespace SteamWebApiLib.Models.Requests
 
         /// <summary>
         /// The review window from 1 to 365 days, or 0 for no limit. By default Steam searches 30 days.
-        /// Steam uses it only with <see cref="ReviewFilter.All"/>.
+        /// Steam uses it only with <see cref="ReviewFilter.All"/>. See <see href="https://partner.steamgames.com/doc/webapi/IUserReviewsService#GetAppReviews">day_range</see>.
         /// </summary>
         public int? DayRange { get; set; }
 
@@ -48,6 +49,7 @@ namespace SteamWebApiLib.Models.Requests
 
         /// <summary>
         /// The number of reviews on a page. By default Steam returns 20. The largest page has 100.
+        /// See <see href="https://partner.steamgames.com/doc/webapi/IUserReviewsService#GetAppReviews">num_per_page</see>.
         /// </summary>
         public int? ReviewsPerPage { get; set; }
 

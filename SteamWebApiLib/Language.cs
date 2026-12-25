@@ -2,6 +2,7 @@
 {
     /// <summary>
     /// Steam language identifier for localized store content and reviews.
+    /// Steam lists the codes in <see href="https://partner.steamgames.com/doc/store/localization/languages#supported_languages">Languages Supported on Steam</see>.
     /// </summary>
     public enum Language
     {
