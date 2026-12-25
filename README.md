@@ -173,8 +173,8 @@ and uses the [MIT license][mit].
 [project]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamWebApiLib.csproj
 [client]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamApiClient.cs
 [config]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib/SteamApiConfig.cs
-[sample]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLibConsoleApp/Program.cs
-[tests]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLibTests/SteamWebApiLibTests.csproj
+[sample]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib.ConsoleApp/Program.cs
+[tests]: https://github.com/Vasar007/SteamWebApiLib/blob/master/SteamWebApiLib.Tests/SteamWebApiLib.Tests.csproj
 [release]: https://github.com/Vasar007/SteamWebApiLib/blob/master/RELEASING.md#follow-a-build
 [catalog]: https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList
 [keys]: https://partner.steamgames.com/doc/webapi_overview/auth
