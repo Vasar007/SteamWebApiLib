@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using Newtonsoft.Json;
 
 namespace SteamWebApiLib.Models.AppDetails
@@ -32,23 +33,44 @@ namespace SteamWebApiLib.Models.AppDetails
         [JsonProperty("webm")]
         public IReadOnlyDictionary<string, string>? Webm { get; set; } = new Dictionary<string, string>();
 
-        /// <summary>
-        /// The address of the DASH stream in AV1.
-        /// </summary>
         [JsonProperty("dash_av1")]
-        public string? DashAv1 { get; set; }
+        internal string? DashAv1Internal { get; set; }
 
         /// <summary>
-        /// The address of the DASH stream in H.264.
+        /// The address of the DASH stream in AV1, or null if Steam sent no valid address.
         /// </summary>
+        [JsonIgnore]
+        public Uri? DashAv1
+        {
+            get => WebLink.Parse(DashAv1Internal);
+            set => DashAv1Internal = value?.OriginalString;
+        }
+
         [JsonProperty("dash_h264")]
-        public string? DashH264 { get; set; }
+        internal string? DashH264Internal { get; set; }
 
         /// <summary>
-        /// The address of the HLS stream in H.264.
+        /// The address of the DASH stream in H.264, or null if Steam sent no valid address.
         /// </summary>
+        [JsonIgnore]
+        public Uri? DashH264
+        {
+            get => WebLink.Parse(DashH264Internal);
+            set => DashH264Internal = value?.OriginalString;
+        }
+
         [JsonProperty("hls_h264")]
-        public string? HlsH264 { get; set; }
+        internal string? HlsH264Internal { get; set; }
+
+        /// <summary>
+        /// The address of the HLS stream in H.264, or null if Steam sent no valid address.
+        /// </summary>
+        [JsonIgnore]
+        public Uri? HlsH264
+        {
+            get => WebLink.Parse(HlsH264Internal);
+            set => HlsH264Internal = value?.OriginalString;
+        }
 
         /// <summary>
         /// Whether Steam highlights the video.
