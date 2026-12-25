@@ -304,10 +304,10 @@ namespace SteamWebApiLib.Models.AppDetails
         }
 
         /// <inheritdoc/>
-        public override int GetHashCode() => SteamAppId.GetHashCode();
+        public override int GetHashCode() => HashCode.Combine(SteamAppId, Type);
 
         /// <inheritdoc/>
-        public override string? ToString() => Name;
+        public override string ToString() => Name ?? string.Empty;
 
         #endregion
     }

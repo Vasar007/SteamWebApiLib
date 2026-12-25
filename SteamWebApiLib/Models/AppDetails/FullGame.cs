@@ -26,4 +26,11 @@ public sealed class FullGame
     public FullGame()
     {
     }
+
+    #region Object Overridden Methods
+
+    /// <inheritdoc/>
+    public override string ToString() => Name ?? string.Empty;
+
+    #endregion
 }

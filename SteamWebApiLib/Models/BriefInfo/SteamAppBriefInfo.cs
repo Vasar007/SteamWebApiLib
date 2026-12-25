@@ -26,5 +26,12 @@ namespace SteamWebApiLib.Models.BriefInfo
         public SteamAppBriefInfo()
         {
         }
+
+        #region Object Overridden Methods
+
+        /// <inheritdoc/>
+        public override string ToString() => Name ?? string.Empty;
+
+        #endregion
     }
 }

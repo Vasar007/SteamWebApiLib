@@ -163,10 +163,10 @@ namespace SteamWebApiLib.Models.Common
         }
 
         /// <inheritdoc/>
-        public override int GetHashCode() => Id.GetHashCode();
+        public override int GetHashCode() => HashCode.Combine(Id, Type);
 
         /// <inheritdoc/>
-        public override string? ToString() => Name;
+        public override string ToString() => Name ?? string.Empty;
 
         #endregion
     }

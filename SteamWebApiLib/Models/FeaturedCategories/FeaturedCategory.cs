@@ -64,10 +64,10 @@ namespace SteamWebApiLib.Models.FeaturedCategories
         }
 
         /// <inheritdoc/>
-        public override int GetHashCode() => Id?.GetHashCode() ?? 0;
+        public override int GetHashCode() => HashCode.Combine(Id);
 
         /// <inheritdoc/>
-        public override string? ToString() => Name;
+        public override string ToString() => Name ?? string.Empty;
 
         #endregion
     }
