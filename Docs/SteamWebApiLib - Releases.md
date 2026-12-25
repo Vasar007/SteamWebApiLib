@@ -1,10 +1,8 @@
-# Build and release SteamWebApiLib
+# Release SteamWebApiLib
 
-Download a test package from a pull request. Only a published GitHub release
-can send a package to NuGet. Stable releases and prereleases use the same workflow.
+Only a published GitHub release can send a package to NuGet. Stable releases and prereleases use the same workflow.
 
 - [Follow a build](#follow-a-build)
-- [Debug a package](#debug-a-package)
 - [Set up the publisher](#set-up-the-publisher)
 - [Publish a version](#publish-a-version)
 - [Recover a failed upload](#recover-a-failed-upload)
@@ -31,61 +29,21 @@ flowchart TD
 | Published release or prerelease | The [release workflow][release] requires a matching tag and a successful push build. It builds the tag again. Only the publish job can request a temporary key. |
 | Tag push or unpublished draft | No NuGet upload. |
 
-The build runs the offline tests without a Steam key. Each Release job
-packs the library. To reproduce a failure, run the [offline tests][tests]
-in the same build mode as the failed job.
-
-To try a build, download the **packages** artifact from Windows Release.
-A release uses the artifact from its own run. The [inspection script][inspect]
+A release uses the packages from its own run. The [inspection script][inspect]
 checks the package ID, version and source commit before login. MinVer reads the version from the tag.
-Keep the full Git history for local builds.
-
-`dotnet pack` compares the public API with the package version in `PackageValidationBaselineVersion`
-of the library project. It fails if a public member is gone or has another signature. It does not notice every change that breaks
-a build, for example a removed default value of a parameter. After a release, set the property
-to the published version.
-
-Each build compiles the [benchmarks](SteamWebApiLib.Benchmarks/ClientBenchmarks.cs) but does not run them,
-because a shared runner gives no stable times. To measure a change, run them on a quiet computer
-before and after it.
-
-```sh
-dotnet run -c Release --project SteamWebApiLib.Benchmarks -- --filter "*"
-```
+[Build and test](SteamWebApiLib%20-%20Build%20and%20Test.md) explains the local commands and the packages of a pull request.
 
 The [local action][tools] pins [Vtilities][guide] to one commit for every job.
-Review changes to the pin in a pull request. Run the offline tests and compare the build artifacts before a pin update.
+Review changes to the pin in a pull request. Run the tests and compare the build artifacts before a pin update.
 
 [runs]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/build.yml
-[build]: .github/workflows/build.yml
-[scan]: .github/workflows/codeql-analysis.yml
-[release]: .github/workflows/release.yml
-[tools]: .github/actions/nuget-tools/action.yml
+[build]: ../.github/workflows/build.yml
+[scan]: ../.github/workflows/codeql-analysis.yml
+[release]: ../.github/workflows/release.yml
+[tools]: ../.github/actions/nuget-tools/action.yml
 [guide]: https://github.com/Vasar007/Vtilities/blob/e216df01c70068176bd4edb887c7368a2a094d28/Docs/Vtilities%20-%20NuGet.md
+[project]: ../SteamWebApiLib/SteamWebApiLib.csproj
 [inspect]: https://github.com/Vasar007/Vtilities/blob/e216df01c70068176bd4edb887c7368a2a094d28/Sources/NuGet/release.py
-[symbols]: https://github.com/Vasar007/Vtilities/blob/e216df01c70068176bd4edb887c7368a2a094d28/Sources/NuGet/VerifySymbols.cs
-[tests]: README.md#run-the-offline-tests
-
-## Debug a package
-
-Each Release build produces two files per package ID. Install the
-`.nupkg` as usual. The matching `.snupkg` holds the portable PDB.
-The library DLL contains no embedded PDB.
-
-1. In Visual Studio, open **Tools → Options → Debugging → Symbols**.
-   Add the [NuGet symbol server](https://learn.microsoft.com/nuget/create-packages/symbol-packages-snupkg#nugetorg-symbol-server)
-   at `https://symbols.nuget.org/download/symbols`.
-2. Under **Debugging → General**, enable Source Link and clear
-   **Enable Just My Code**. Step into a client method.
-   Source Link opens the file at the commit that produced the DLL.
-3. If the debugger skips the call, open **Debug → Windows → Modules**.
-   Check the symbol load information for `SteamWebApiLib.dll`.
-   Release optimizations can remove local variables or inline a method.
-
-For an unpublished build, extract `lib/net10.0` from the matching
-`.snupkg` in the same artifact. Add that local PDB directory to the
-debugger's symbol locations. The [shared verifier][symbols]
-compares the DLL, PDB and tracked sources with the Git commit.
 
 ## Set up the publisher
 
@@ -112,6 +70,7 @@ Keep permanent keys out of GitHub and the repository.
 4. Before publication, make sure that `master` still points to that commit. Publish the release.
 5. Follow the [release run](https://github.com/Vasar007/SteamWebApiLib/actions/workflows/release.yml).
 6. After NuGet indexes the release, restore the exact version in a clean .NET 10 application.
+7. After a stable release, open a pull request that sets `PackageValidationBaselineVersion` of the [library project][project] to the published version.
 
 Use one version tag per commit. For promotion to stable, use a new commit with a successful build.
 Keep the exact case of the suffix and omit `+metadata`. The [version rules][guide] reject aliases.
