@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using SteamWebApiLib.Tests.TestCases.Models.AppDetails;
 
 namespace SteamWebApiLib.Tests.Helpers.Stubs.Http;
 
