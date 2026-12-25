@@ -5,7 +5,7 @@ namespace SteamWebApiLib.Models.AppDetails;
 /// <summary>
 /// The mature content that the store page declares.
 /// </summary>
-public class ContentDescriptors
+public sealed class ContentDescriptors
 {
     /// <summary>
     /// The Steam IDs of the content types. The array is empty if the store declares none.
