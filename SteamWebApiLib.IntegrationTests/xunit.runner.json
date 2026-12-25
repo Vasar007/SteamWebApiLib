@@ -1,0 +1,4 @@
+{
+  "$schema": "https://xunit.net/schema/v2.9/xunit.runner.schema.json",
+  "diagnosticMessages": true
+}
