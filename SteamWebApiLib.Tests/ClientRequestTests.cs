@@ -45,7 +45,9 @@ namespace SteamWebApiLib.Tests
         public async Task GetReviewsAsync_OffsetWithoutCursor_FailsBeforeSending()
         {
             // Arrange.
+#pragma warning disable CS0618 // The test covers the obsolete offset.
             var request = new GetReviewsRequest(AppId) { StartOffset = 20 };
+#pragma warning restore CS0618
             using (var fixture = new ReviewsFixture())
             {
                 // Act & Assert.

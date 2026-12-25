@@ -27,8 +27,9 @@ namespace SteamWebApiLib.Models.Requests
         public int? DayRange { get; set; }
 
         /// <summary>
-        /// Steam no longer supports offsets. Without a cursor, a request with a value other than zero fails.
+        /// The number of reviews to skip. Without a cursor, a request with a value other than zero fails.
         /// </summary>
+        [Obsolete("Steam no longer supports a start offset. Use Cursor instead. The next major version removes this property.")]
         public int? StartOffset { get; set; }
 
         /// <summary>

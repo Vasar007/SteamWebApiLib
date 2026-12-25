@@ -259,7 +259,9 @@ namespace SteamWebApiLib
             {
                 input["cursor"] = request.Cursor;
             }
+#pragma warning disable CS0618 // An ignored offset would return the wrong page, so the client still checks it.
             else if (request.StartOffset is not (null or 0))
+#pragma warning restore CS0618
             {
                 throw new NotSupportedException("Steam no longer supports a start offset. Use a cursor.");
             }
