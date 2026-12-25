@@ -39,6 +39,7 @@ In a larger application, [share one client][lifetime] for all calls.
 - [Set up the client: lifetime, limits, errors and tests][settings]
 - [Upgrade to a new version][upgrade]
 - [Build and test the source][build]
+- [Find the Steam documentation for a change][steamapi]
 - [Publish a release][release]
 - [Learn how the Steam services work][steam] on the wiki
 - [See the performance studies][studies] on the wiki
@@ -76,6 +77,7 @@ and uses the [MIT license][mit].
 [settings]: https://github.com/Vasar007/SteamWebApiLib/blob/master/Docs/SteamWebApiLib%20-%20Client%20Settings.md
 [upgrade]: https://github.com/Vasar007/SteamWebApiLib/blob/master/Docs/SteamWebApiLib%20-%20Upgrading.md
 [build]: https://github.com/Vasar007/SteamWebApiLib/blob/master/Docs/SteamWebApiLib%20-%20Build%20and%20Test.md
+[steamapi]: https://github.com/Vasar007/SteamWebApiLib/blob/master/Docs/SteamWebApiLib%20-%20Steam%20API.md
 [release]: https://github.com/Vasar007/SteamWebApiLib/blob/master/Docs/SteamWebApiLib%20-%20Releases.md
 [steam]: https://github.com/Vasar007/SteamWebApiLib/wiki/Working-with-Steam
 [studies]: https://github.com/Vasar007/SteamWebApiLib/wiki/Performance-Optimization-and-Bug-Hunting

@@ -47,6 +47,7 @@ A nonzero `StartOffset` without a cursor now throws `NotSupportedException`.
 | The time limit | One limit for the headers and the body, except for the catalog | [One limit for each](SteamWebApiLib%20-%20Client%20Settings.md#limit-the-time) |
 | `GetHashCode` of an app or a featured item | The same number in each run | Another number in each run. Do not save hash codes |
 | `ToString` of a model without a name | Null | An empty text |
+| `SteamAppBriefInfo.ToString` | The name of the class | The name of the app |
 | `Platforms.ToString` | Commas for missing platforms, such as `Windows,,` | Only the supported platforms |
 | `ReleaseDate.ToString` without a date text | `Coming Soon` for each app | `Coming Soon` only for an upcoming app, else an empty text |
 | `JsonConvert.SerializeObject` for an app with controller support or an item with a discount date | `NotImplementedException` | The JSON of the object |
