@@ -1,21 +1,20 @@
 using System;
 using System.Globalization;
 
-namespace SteamWebApiLib.Tests.Helpers
+namespace SteamWebApiLib.Tests.Helpers;
+
+internal sealed class CultureScope : IDisposable
 {
-    internal sealed class CultureScope : IDisposable
+    private readonly CultureInfo _previous;
+
+    public CultureScope(String culture)
     {
-        private readonly CultureInfo _previous;
+        _previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+    }
 
-        public CultureScope(String culture)
-        {
-            _previous = CultureInfo.CurrentCulture;
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
-        }
-
-        public void Dispose()
-        {
-            CultureInfo.CurrentCulture = _previous;
-        }
+    public void Dispose()
+    {
+        CultureInfo.CurrentCulture = _previous;
     }
 }
