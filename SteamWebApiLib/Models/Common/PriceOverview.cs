@@ -95,8 +95,13 @@ namespace SteamWebApiLib.Models.Common
         /// <inheritdoc/>
         public override int GetHashCode() => HashCode.Combine(Final, Initial, Currency);
 
-        /// <inheritdoc/>
-        public override string ToString() => Final.ToString() + " " + Currency;
+        /// <summary>
+        /// Returns the final price in the current culture, then the currency code if it is known.
+        /// </summary>
+        public override string ToString()
+        {
+            return string.IsNullOrWhiteSpace(Currency) ? Final.ToString() : Final.ToString() + " " + Currency;
+        }
 
         #endregion
     }

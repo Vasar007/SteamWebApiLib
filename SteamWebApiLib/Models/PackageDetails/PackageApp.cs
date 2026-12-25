@@ -57,10 +57,10 @@ namespace SteamWebApiLib.Models.PackageDetails
         }
 
         /// <inheritdoc/>
-        public override int GetHashCode() => Id.GetHashCode();
+        public override int GetHashCode() => HashCode.Combine(Id);
 
         /// <inheritdoc/>
-        public override string? ToString() => Name;
+        public override string ToString() => Name ?? string.Empty;
 
         #endregion
     }
