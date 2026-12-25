@@ -1,23 +1,22 @@
-﻿namespace SteamWebApiLib.Models.Reviews
+﻿namespace SteamWebApiLib.Models.Reviews;
+
+/// <summary>
+/// Selects reviews by how the author obtained the app.
+/// </summary>
+public enum ReviewPurchaseType
 {
     /// <summary>
-    /// Selects reviews by how the author obtained the app.
+    /// Include all purchase sources.
     /// </summary>
-    public enum ReviewPurchaseType
-    {
-        /// <summary>
-        /// Include all purchase sources.
-        /// </summary>
-        All,
+    All,
 
-        /// <summary>
-        /// Include purchases outside Steam.
-        /// </summary>
-        NonSteamPurchase,
+    /// <summary>
+    /// Include purchases outside Steam.
+    /// </summary>
+    NonSteamPurchase,
 
-        /// <summary>
-        /// Include purchases on Steam.
-        /// </summary>
-        SteamPurchase
-    }
+    /// <summary>
+    /// Include purchases on Steam.
+    /// </summary>
+    SteamPurchase
 }

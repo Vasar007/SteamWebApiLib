@@ -1,18 +1,17 @@
-﻿namespace SteamWebApiLib.Models.Common
+﻿namespace SteamWebApiLib.Models.Common;
+
+/// <summary>
+/// The level of controller support advertised by Steam.
+/// </summary>
+public enum ControllerSupport
 {
     /// <summary>
-    /// The level of controller support advertised by Steam.
+    /// The app supports full controller input.
     /// </summary>
-    public enum ControllerSupport
-    {
-        /// <summary>
-        /// The app supports full controller input.
-        /// </summary>
-        Full,
+    Full,
 
-        /// <summary>
-        /// Some actions can require a keyboard or mouse.
-        /// </summary>
-        Partial
-    }
+    /// <summary>
+    /// Some actions can require a keyboard or mouse.
+    /// </summary>
+    Partial
 }
