@@ -37,7 +37,7 @@ namespace SteamWebApiLib.Models.FeaturedCategories
         #region Object Overridden Methods
 
         /// <inheritdoc/>
-        public override string ToString() => Name ?? string.Empty;
+        public override string? ToString() => Name ?? string.Empty;
 
         #endregion
     }

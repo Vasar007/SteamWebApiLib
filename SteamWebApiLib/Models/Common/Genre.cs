@@ -30,7 +30,7 @@ namespace SteamWebApiLib.Models.Common
         #region Object Overridden Methods
 
         /// <inheritdoc/>
-        public override string ToString() => Description ?? string.Empty;
+        public override string? ToString() => Description ?? string.Empty;
 
         #endregion
     }
