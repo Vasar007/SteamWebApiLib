@@ -3,6 +3,7 @@
 Install the .NET 10 SDK. Clone the repository with its full history, because the build reads the package version from the Git tags.
 
 - [Run the tests](#run-the-tests)
+- [Run the tests against Steam](#run-the-tests-against-steam)
 - [Run the console sample](#run-the-console-sample)
 - [Propose a change](#propose-a-change)
 - [Create a package](#create-a-package)
@@ -16,6 +17,29 @@ The [tests][tests] use local responses. They need no network access to Steam and
 ```sh
 dotnet test SteamWebApiLib.sln -c Release
 ```
+
+The same command skips the integration tests, because they call Steam.
+
+## Run the tests against Steam
+
+The [integration tests][live] send real requests to Steam. Run them after a change of a request or a model, or to find out whether Steam changed something.
+They run only if `STEAM_LIVE_TESTS` is `1`. The build workflow never sets it.
+
+```sh
+STEAM_LIVE_TESTS=1 dotnet test SteamWebApiLib.IntegrationTests -c Release --logger "console;verbosity=normal"
+```
+
+In PowerShell:
+
+```powershell
+$env:STEAM_LIVE_TESTS = '1'
+dotnet test SteamWebApiLib.IntegrationTests -c Release --logger "console;verbosity=normal"
+Remove-Item Env:STEAM_LIVE_TESTS
+```
+
+The two tests that load the catalog also need a [Steam Web API key](SteamWebApiLib%20-%20Catalog.md#set-the-key) in `STEAM_WEB_API_KEY`. Without a key they are skipped.
+The run takes one or two minutes, because the tests pause between requests. The output shows the number of requests.
+Wait a few minutes before you repeat the run, because Steam answers too many requests with HTTP 429.
 
 ## Run the console sample
 
@@ -82,6 +106,7 @@ Add that local PDB directory to the symbol locations of the debugger.
 The [shared verifier][symbols] compares the DLL, the PDB and the tracked sources with the Git commit.
 
 [tests]: ../SteamWebApiLib.Tests/SteamWebApiLib.Tests.csproj
+[live]: ../SteamWebApiLib.IntegrationTests/SteamWebApiLib.IntegrationTests.csproj
 [sample]: ../SteamWebApiLib.ConsoleApp/Program.cs
 [project]: ../SteamWebApiLib/SteamWebApiLib.csproj
 [build]: ../.github/workflows/build.yml
