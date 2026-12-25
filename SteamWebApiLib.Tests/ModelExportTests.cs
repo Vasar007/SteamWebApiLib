@@ -3,6 +3,7 @@ using Newtonsoft.Json;
 using SteamWebApiLib.Models.AppDetails;
 using SteamWebApiLib.Models.Common;
 using SteamWebApiLib.Models.Featured;
+using SteamWebApiLib.Models.Reviews;
 using Xunit;
 
 namespace SteamWebApiLib.Tests
@@ -71,6 +72,42 @@ namespace SteamWebApiLib.Tests
             Assert.NotNull(original?.Movies);
             Assert.NotNull(restored?.Movies);
             Assert.Equal(original.Movies[0].DashH264?.OriginalString, restored.Movies[0].DashH264?.OriginalString);
+        }
+
+        [Fact]
+        public void SerializeObject_ObsoleteWebm_RestoresTheAddresses()
+        {
+            // Arrange.
+            const String address = "https://video.invalid/480.webm";
+            var original = JsonConvert.DeserializeObject<Movie>(@"{""webm"":{""480"":""" + address + @"""}}");
+
+            // Act.
+            var json = JsonConvert.SerializeObject(original);
+            var restored = JsonConvert.DeserializeObject<Movie>(json);
+
+            // Assert.
+            Assert.Contains(@"""webm"":{""480"":""" + address + @"""}", json);
+#pragma warning disable CS0618 // Saved data can still contain the obsolete addresses.
+            Assert.Equal(address, restored?.Webm?["480"]);
+#pragma warning restore CS0618
+        }
+
+        [Fact]
+        public void SerializeObject_ObsoleteNumberOfGames_RestoresTheNumber()
+        {
+            // Arrange.
+            const Int32 games = 25;
+            var original = JsonConvert.DeserializeObject<ReviewAuthor>(@"{""num_games_owned"":" + games + "}");
+
+            // Act.
+            var json = JsonConvert.SerializeObject(original);
+            var restored = JsonConvert.DeserializeObject<ReviewAuthor>(json);
+
+            // Assert.
+            Assert.Contains(@"""num_games_owned"":" + games, json);
+#pragma warning disable CS0618 // Saved data can still contain the obsolete number.
+            Assert.Equal(games, restored?.NumGamesOwned);
+#pragma warning restore CS0618
         }
 
         [Fact]

@@ -15,8 +15,9 @@ namespace SteamWebApiLib.Models.Reviews
         public ulong SteamId { get; set; }
 
         /// <summary>
-        /// The number of games that the reviewer owns. Steam no longer sends it, so the value is zero.
+        /// The number of games that the reviewer owns.
         /// </summary>
+        [Obsolete("Steam no longer sends this number, so the value is always zero. There is no replacement. The next major version removes this property.")]
         [JsonProperty("num_games_owned")]
         public int NumGamesOwned { get; set; }
 

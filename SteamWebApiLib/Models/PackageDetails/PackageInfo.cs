@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System;
+using System.Globalization;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using SteamWebApiLib.Models.AppDetails;
@@ -79,8 +80,9 @@ namespace SteamWebApiLib.Models.PackageDetails
         }
 
         /// <summary>
-        /// Reads a Steam app from JSON. For package details use the client's GetPackageInfoAsync method.
+        /// Reads app details from a JSON object. A JSON null value returns null.
         /// </summary>
+        [Obsolete("This method reads an app, not a package. Use SteamApp.FromJson for app JSON or SteamApiClient.GetPackageInfoAsync for a package. The next major version removes this method.")]
         public static SteamApp? FromJson(string json)
         {
             var serializerSettings = new JsonSerializerSettings

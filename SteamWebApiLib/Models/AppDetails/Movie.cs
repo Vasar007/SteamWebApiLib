@@ -28,8 +28,9 @@ namespace SteamWebApiLib.Models.AppDetails
         public string? Thumbnail { get; set; }
 
         /// <summary>
-        /// WebM video URLs by resolution. Steam no longer sends them. Use the stream addresses instead.
+        /// WebM video URLs by resolution.
         /// </summary>
+        [Obsolete("Steam no longer sends WebM videos. Use the stream addresses in DashAv1, DashH264 or HlsH264 instead. The next major version removes this property.")]
         [JsonProperty("webm")]
         public IReadOnlyDictionary<string, string>? Webm { get; set; } = new Dictionary<string, string>();
 

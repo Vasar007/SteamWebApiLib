@@ -19,7 +19,9 @@ namespace SteamWebApiLib.Tests.TestCases
         public override IEnumerable<ReviewInput> GetCases()
         {
             yield return new ReviewInput("Defaults", new GetReviewsRequest(AppId), DefaultInput);
+#pragma warning disable CS0618 // The case covers the obsolete offset.
             yield return new ReviewInput("Offset of the first page", new GetReviewsRequest(AppId) { StartOffset = 0 }, DefaultInput);
+#pragma warning restore CS0618
             yield return new ReviewInput(
                 "Recent negative reviews from Steam buyers",
                 new GetReviewsRequest(AppId)
@@ -86,7 +88,9 @@ namespace SteamWebApiLib.Tests.TestCases
             );
             yield return new ReviewInput(
                 "Cursor replaces the offset, and a blank language is not sent",
+#pragma warning disable CS0618 // The case covers the obsolete offset.
                 new GetReviewsRequest(AppId) { Cursor = "AoJ4+b/=&", StartOffset = 20, Language = "" },
+#pragma warning restore CS0618
                 @"{""appid"":42,""filter"":0,""review_type"":0,""purchase_type"":1,""cursor"":""AoJ4+b/=&""}"
             );
         }
