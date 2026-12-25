@@ -8,6 +8,8 @@ using SteamWebApiLib.Models.Reviews;
 using SteamWebApiLib.Tests.Helpers;
 using SteamWebApiLib.Tests.Helpers.Stubs.Http;
 using SteamWebApiLib.Tests.TestCases;
+using SteamWebApiLib.Tests.TestCases.Models.News;
+using SteamWebApiLib.Tests.TestCases.Models.Reviews;
 using Xunit;
 
 namespace SteamWebApiLib.Tests;

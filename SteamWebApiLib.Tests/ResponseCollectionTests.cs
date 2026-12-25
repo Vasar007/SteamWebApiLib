@@ -8,6 +8,7 @@ using SteamWebApiLib.Models.Featured;
 using SteamWebApiLib.Models.FeaturedCategories;
 using SteamWebApiLib.Tests.Helpers.Stubs.Http;
 using SteamWebApiLib.Tests.TestCases;
+using SteamWebApiLib.Tests.TestCases.Models.Featured;
 using Xunit;
 
 namespace SteamWebApiLib.Tests;

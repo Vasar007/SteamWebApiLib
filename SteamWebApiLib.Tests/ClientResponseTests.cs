@@ -5,6 +5,9 @@ using SteamWebApiLib.Exceptions;
 using SteamWebApiLib.Models.Requests;
 using SteamWebApiLib.Tests.Helpers.Stubs.Http;
 using SteamWebApiLib.Tests.TestCases;
+using SteamWebApiLib.Tests.TestCases.Models.AppDetails;
+using SteamWebApiLib.Tests.TestCases.Models.News;
+using SteamWebApiLib.Tests.TestCases.Models.Reviews;
 using Xunit;
 
 namespace SteamWebApiLib.Tests;
