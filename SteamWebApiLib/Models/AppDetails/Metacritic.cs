@@ -1,3 +1,4 @@
+using System;
 using Newtonsoft.Json;
 
 namespace SteamWebApiLib.Models.AppDetails;
@@ -13,11 +14,18 @@ public sealed class Metacritic
     [JsonProperty("score")]
     public int Score { get; set; }
 
-    /// <summary>
-    /// The address of the page with the reviews.
-    /// </summary>
     [JsonProperty("url")]
-    public string? Url { get; set; }
+    internal string? UrlInternal { get; set; }
+
+    /// <summary>
+    /// The address of the page with the reviews, or null if Steam sent no valid address.
+    /// </summary>
+    [JsonIgnore]
+    public Uri? Url
+    {
+        get => WebLink.Parse(UrlInternal);
+        set => UrlInternal = value?.OriginalString;
+    }
 
 
     /// <summary>

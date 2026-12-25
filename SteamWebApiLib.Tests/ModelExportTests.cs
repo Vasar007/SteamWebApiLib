@@ -53,6 +53,26 @@ namespace SteamWebApiLib.Tests
             Assert.Equal(ControllerSupport.Partial, SteamApp.FromJson(json)?.ControllerSupport);
         }
 
+        [Theory]
+        [InlineData("https://video.invalid/h264.mpd?t=1&q=a%2Fb%20c")]
+        [InlineData("https://video.invalid/игра/é.mpd")]
+        [InlineData("not a link")]
+        public void SerializeObject_MovieLink_KeepsTheTextFromSteam(String address)
+        {
+            // Arrange.
+            var original = SteamApp.FromJson($@"{{""movies"":[{{""dash_h264"":""{address}""}}]}}");
+
+            // Act.
+            var json = JsonConvert.SerializeObject(original);
+            var restored = SteamApp.FromJson(json);
+
+            // Assert.
+            Assert.Contains($@"""dash_h264"":""{address}""", json);
+            Assert.NotNull(original?.Movies);
+            Assert.NotNull(restored?.Movies);
+            Assert.Equal(original.Movies[0].DashH264?.OriginalString, restored.Movies[0].DashH264?.OriginalString);
+        }
+
         [Fact]
         public void DeserializeObject_ConverterInTheSettings_ReadsRequirements()
         {
