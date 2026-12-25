@@ -27,14 +27,15 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(TextRouteCases))]
-        public async Task Requests_TextThatLooksLikeDate_ReturnItUnchanged(String route)
+        public async Task Requests_TextThatLooksLikeDate_ReturnItUnchanged(TestCase<TextRoute> testCase)
         {
             // Arrange.
+            var route = testCase.Value;
             const String text = "2024-05-01T10:00:00+02:00";
-            using (var fixture = ResponseFixture.ForContent(new StringContent(TextRouteCases.GetBody(route, text))))
+            using (var fixture = ResponseFixture.ForContent(new StringContent(route.GetBody(text))))
             {
                 // Act.
-                var actual = await TextRouteCases.ReadTextAsync(route, fixture.Client);
+                var actual = await route.ReadTextAsync(fixture.Client);
 
                 // Assert.
                 Assert.Equal(text, actual);
@@ -43,15 +44,16 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(TextRouteCases))]
-        public async Task Requests_DeclaredUtf16_DecodeAccentedText(String route)
+        public async Task Requests_DeclaredUtf16_DecodeAccentedText(TestCase<TextRoute> testCase)
         {
             // Arrange.
+            var route = testCase.Value;
             const String text = "Café";
-            var content = new StringContent(TextRouteCases.GetBody(route, text), Encoding.Unicode, "application/json");
+            var content = new StringContent(route.GetBody(text), Encoding.Unicode, "application/json");
             using (var fixture = ResponseFixture.ForContent(content))
             {
                 // Act.
-                var actual = await TextRouteCases.ReadTextAsync(route, fixture.Client);
+                var actual = await route.ReadTextAsync(fixture.Client);
 
                 // Assert.
                 Assert.Equal(text, actual);
@@ -152,16 +154,17 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(TextRouteCases))]
-        public async Task Requests_BodyWithoutObject_ThrowBadRequest(String route)
+        public async Task Requests_BodyWithoutObject_ThrowBadRequest(TestCase<TextRoute> testCase)
         {
             // Arrange.
+            var route = testCase.Value;
             foreach (var body in new[] { "null", "[]", "" })
             {
                 using (var fixture = ResponseFixture.ForContent(new StringContent(body)))
                 {
                     // Act & Assert.
                     await Assert.ThrowsAsync<SteamApiBadRequestException>(
-                        () => TextRouteCases.ReadTextAsync(route, fixture.Client)
+                        () => route.ReadTextAsync(fixture.Client)
                     );
                 }
             }
@@ -169,29 +172,31 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(TextRouteCases))]
-        public async Task Requests_ContentAfterResponse_ThrowReaderException(String route)
+        public async Task Requests_ContentAfterResponse_ThrowReaderException(TestCase<TextRoute> testCase)
         {
             // Arrange.
-            var body = TextRouteCases.GetBody(route, "Game") + "{}";
+            var route = testCase.Value;
+            var body = route.GetBody("Game") + "{}";
             using (var fixture = ResponseFixture.ForContent(new StringContent(body)))
             {
                 // Act & Assert.
-                await Assert.ThrowsAsync<JsonReaderException>(() => TextRouteCases.ReadTextAsync(route, fixture.Client));
+                await Assert.ThrowsAsync<JsonReaderException>(() => route.ReadTextAsync(fixture.Client));
             }
         }
 
         [Theory]
         [ClassData(typeof(TextRouteCases))]
-        public async Task Requests_LateHeaders_ContinueOutsideTheUiContext(String route)
+        public async Task Requests_LateHeaders_ContinueOutsideTheUiContext(TestCase<TextRoute> testCase)
         {
             // Arrange.
+            var route = testCase.Value;
             const String text = "Game";
             var context = new UiContext();
             var headers = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            using (var fixture = ResponseFixture.ForLateHeaders(TextRouteCases.GetBody(route, text), headers.Task))
+            using (var fixture = ResponseFixture.ForLateHeaders(route.GetBody(text), headers.Task))
             {
                 // Act.
-                var pending = context.Start(() => TextRouteCases.ReadTextAsync(route, fixture.Client));
+                var pending = context.Start(() => route.ReadTextAsync(fixture.Client));
                 headers.SetResult();
                 var actual = await pending;
 
@@ -226,16 +231,17 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(TextRouteCases))]
-        public async Task Requests_LateBody_ContinueOutsideTheUiContext(String route)
+        public async Task Requests_LateBody_ContinueOutsideTheUiContext(TestCase<TextRoute> testCase)
         {
             // Arrange.
+            var route = testCase.Value;
             const String text = "Game";
             var context = new UiContext();
-            var content = new PendingContent(TextRouteCases.GetBody(route, text));
+            var content = new PendingContent(route.GetBody(text));
             using (var fixture = ResponseFixture.ForContent(content))
             {
                 // Act.
-                var pending = context.Start(() => TextRouteCases.ReadTextAsync(route, fixture.Client));
+                var pending = context.Start(() => route.ReadTextAsync(fixture.Client));
                 content.Release();
                 var actual = await pending;
 
@@ -247,14 +253,15 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(TextRouteCases))]
-        public async Task Requests_BrokenErrorBody_RetryAndReturnTheNextResponse(String route)
+        public async Task Requests_BrokenErrorBody_RetryAndReturnTheNextResponse(TestCase<TextRoute> testCase)
         {
             // Arrange.
+            var route = testCase.Value;
             const String text = "Game";
             using (var fixture = ResponseFixture.ForReplies(BrokenError(), Success(route, text)))
             {
                 // Act.
-                var actual = await TextRouteCases.ReadTextAsync(route, fixture.Client);
+                var actual = await route.ReadTextAsync(fixture.Client);
 
                 // Assert.
                 Assert.Equal(text, actual);
@@ -264,14 +271,15 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(TextRouteCases))]
-        public async Task Requests_BrokenErrorBodyAfterLastRetry_ReportStatus(String route)
+        public async Task Requests_BrokenErrorBodyAfterLastRetry_ReportStatus(TestCase<TextRoute> testCase)
         {
             // Arrange.
+            var route = testCase.Value;
             using (var fixture = ResponseFixture.ForReplies(BrokenError(), BrokenError()))
             {
                 // Act & Assert.
                 var error = await Assert.ThrowsAsync<HttpRequestException>(
-                    () => TextRouteCases.ReadTextAsync(route, fixture.Client)
+                    () => route.ReadTextAsync(fixture.Client)
                 );
                 Assert.Equal(HttpStatusCode.ServiceUnavailable, error.StatusCode);
                 Assert.Equal(2, fixture.CallCount);
@@ -280,14 +288,15 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(TextRouteCases))]
-        public async Task Requests_BrokenSuccessfulBody_FailWithoutRetry(String route)
+        public async Task Requests_BrokenSuccessfulBody_FailWithoutRetry(TestCase<TextRoute> testCase)
         {
             // Arrange.
+            var route = testCase.Value;
             var broken = new HttpResponseMessage { Content = new BrokenContent() };
             using (var fixture = ResponseFixture.ForReplies(broken, Success(route, "Game")))
             {
                 // Act & Assert.
-                await Assert.ThrowsAsync<HttpRequestException>(() => TextRouteCases.ReadTextAsync(route, fixture.Client));
+                await Assert.ThrowsAsync<HttpRequestException>(() => route.ReadTextAsync(fixture.Client));
                 Assert.Equal(1, fixture.CallCount);
             }
         }
@@ -350,9 +359,9 @@ namespace SteamWebApiLib.Tests
             return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new BrokenContent() };
         }
 
-        private static HttpResponseMessage Success(String route, String text)
+        private static HttpResponseMessage Success(TextRoute route, String text)
         {
-            return StubHttpMessageHandler.Json(TextRouteCases.GetBody(route, text));
+            return StubHttpMessageHandler.Json(route.GetBody(text));
         }
     }
 }

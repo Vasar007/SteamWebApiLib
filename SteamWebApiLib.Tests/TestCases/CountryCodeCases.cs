@@ -4,36 +4,42 @@ using SteamWebApiLib;
 
 namespace SteamWebApiLib.Tests.TestCases
 {
-    internal sealed class CountryCodeCases : List<Object[]>
+    public sealed record CountryIsoCode(CountryCode Country, String Code);
+
+    internal sealed class CountryCodeCases : TestCaseSource<CountryIsoCode>
     {
         public CountryCodeCases()
         {
-            Add(new Object[] { CountryCode.Brazil, "BR" });
-            Add(new Object[] { CountryCode.Bulgaria, "BG" });
-            Add(new Object[] { CountryCode.China, "CN" });
-            Add(new Object[] { CountryCode.Czechia, "CZ" });
-            Add(new Object[] { CountryCode.Denmark, "DK" });
-            Add(new Object[] { CountryCode.Finland, "FI" });
-            Add(new Object[] { CountryCode.France, "FR" });
-            Add(new Object[] { CountryCode.Germany, "DE" });
-            Add(new Object[] { CountryCode.GreatBritain, "GB" });
-            Add(new Object[] { CountryCode.Greece, "GR" });
-            Add(new Object[] { CountryCode.Hungary, "HU" });
-            Add(new Object[] { CountryCode.Italy, "IT" });
-            Add(new Object[] { CountryCode.Japan, "JP" });
-            Add(new Object[] { CountryCode.Korea, "KR" });
-            Add(new Object[] { CountryCode.Netherlands, "NL" });
-            Add(new Object[] { CountryCode.Norway, "NO" });
-            Add(new Object[] { CountryCode.Poland, "PL" });
-            Add(new Object[] { CountryCode.Portugal, "PT" });
-            Add(new Object[] { CountryCode.Romania, "RO" });
-            Add(new Object[] { CountryCode.Russia, "RU" });
-            Add(new Object[] { CountryCode.Spain, "ES" });
-            Add(new Object[] { CountryCode.Sweden, "SE" });
-            Add(new Object[] { CountryCode.Thailand, "TH" });
-            Add(new Object[] { CountryCode.Turkey, "TR" });
-            Add(new Object[] { CountryCode.Ukraine, "UA" });
-            Add(new Object[] { CountryCode.USA, "US" });
+        }
+
+        public override IEnumerable<CountryIsoCode> GetCases()
+        {
+            yield return new CountryIsoCode(CountryCode.Brazil, "BR");
+            yield return new CountryIsoCode(CountryCode.Bulgaria, "BG");
+            yield return new CountryIsoCode(CountryCode.China, "CN");
+            yield return new CountryIsoCode(CountryCode.Czechia, "CZ");
+            yield return new CountryIsoCode(CountryCode.Denmark, "DK");
+            yield return new CountryIsoCode(CountryCode.Finland, "FI");
+            yield return new CountryIsoCode(CountryCode.France, "FR");
+            yield return new CountryIsoCode(CountryCode.Germany, "DE");
+            yield return new CountryIsoCode(CountryCode.GreatBritain, "GB");
+            yield return new CountryIsoCode(CountryCode.Greece, "GR");
+            yield return new CountryIsoCode(CountryCode.Hungary, "HU");
+            yield return new CountryIsoCode(CountryCode.Italy, "IT");
+            yield return new CountryIsoCode(CountryCode.Japan, "JP");
+            yield return new CountryIsoCode(CountryCode.Korea, "KR");
+            yield return new CountryIsoCode(CountryCode.Netherlands, "NL");
+            yield return new CountryIsoCode(CountryCode.Norway, "NO");
+            yield return new CountryIsoCode(CountryCode.Poland, "PL");
+            yield return new CountryIsoCode(CountryCode.Portugal, "PT");
+            yield return new CountryIsoCode(CountryCode.Romania, "RO");
+            yield return new CountryIsoCode(CountryCode.Russia, "RU");
+            yield return new CountryIsoCode(CountryCode.Spain, "ES");
+            yield return new CountryIsoCode(CountryCode.Sweden, "SE");
+            yield return new CountryIsoCode(CountryCode.Thailand, "TH");
+            yield return new CountryIsoCode(CountryCode.Turkey, "TR");
+            yield return new CountryIsoCode(CountryCode.Ukraine, "UA");
+            yield return new CountryIsoCode(CountryCode.USA, "US");
         }
     }
 }

@@ -4,48 +4,38 @@ using SteamWebApiLib.Tests.Helpers.Stubs.Http;
 
 namespace SteamWebApiLib.Tests.TestCases
 {
-    internal sealed class InvalidCatalogConfigurationCases : List<Object[]>
+    public sealed record CatalogConfiguration(String Name, String? Key, String Origin) : NamedCase(Name);
+
+    internal sealed class InvalidCatalogConfigurationCases : TestCaseSource<CatalogConfiguration>
     {
-        private static readonly Dictionary<String, String?> InvalidKeys = new Dictionary<String, String?>
-        {
-            { "Null key", null },
-            { "Empty key", String.Empty },
-            { "Blank key", " " },
-            { "Short key", "short" },
-            { "Key with nonhex digits", new String('z', 32) },
-            { "Long key", new String('a', 33) },
-            { "Key with line break", new String('a', 30) + "\r\n" },
-        };
-
-        private static readonly Dictionary<String, String> InvalidOrigins = new Dictionary<String, String>
-        {
-            { "Plain HTTP", "http://api.steampowered.com" },
-            { "Different host", CatalogFixture.Origin + ".invalid" },
-            { "Different port", CatalogFixture.Origin + ":444" },
-            { "User in URL", "https://user@api.steampowered.com" },
-        };
-
         public InvalidCatalogConfigurationCases()
         {
-            foreach (var problem in InvalidKeys.Keys)
-            {
-                Add(new Object[] { problem });
-            }
-
-            foreach (var problem in InvalidOrigins.Keys)
-            {
-                Add(new Object[] { problem });
-            }
         }
 
-        public static String? GetKey(String problem)
+        public override IEnumerable<CatalogConfiguration> GetCases()
         {
-            return InvalidKeys.TryGetValue(problem, out var key) ? key : CatalogFixture.TestKey;
+            yield return WithKey("Null key", null);
+            yield return WithKey("Empty key", String.Empty);
+            yield return WithKey("Blank key", " ");
+            yield return WithKey("Short key", "short");
+            yield return WithKey("Key with nonhex digits", new String('z', 32));
+            yield return WithKey("Long key", new String('a', 33));
+            yield return WithKey("Key with line break", new String('a', 30) + "\r\n");
+
+            yield return WithOrigin("Plain HTTP", "http://api.steampowered.com");
+            yield return WithOrigin("Different host", CatalogFixture.Origin + ".invalid");
+            yield return WithOrigin("Different port", CatalogFixture.Origin + ":444");
+            yield return WithOrigin("User in URL", "https://user@api.steampowered.com");
         }
 
-        public static String GetOrigin(String problem)
+        private static CatalogConfiguration WithKey(String name, String? key)
         {
-            return InvalidOrigins.TryGetValue(problem, out var origin) ? origin : CatalogFixture.Origin;
+            return new CatalogConfiguration(name, key, CatalogFixture.Origin);
+        }
+
+        private static CatalogConfiguration WithOrigin(String name, String origin)
+        {
+            return new CatalogConfiguration(name, CatalogFixture.TestKey, origin);
         }
     }
 }

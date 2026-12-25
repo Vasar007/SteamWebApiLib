@@ -17,28 +17,30 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(ModelEqualityCases))]
-        public void HashSet_ModelsWithSameKey_KeepsOneOfThem(String name)
+        public void HashSet_ModelsWithSameKey_KeepsOneOfThem(TestCase<IModelEquality> testCase)
         {
             // Arrange.
-            var (model, same, different) = ModelEqualityCases.Get(name);
+            var equality = testCase.Value;
+            var model = equality.Model;
             var set = new HashSet<Object> { model };
 
             // Act & Assert.
-            Assert.False(set.Add(same));
-            Assert.All(different, other => Assert.False(model.Equals(other)));
-            Assert.All(different, other => Assert.True(set.Add(other)));
+            Assert.False(set.Add(equality.Same));
+            Assert.All(equality.Different, other => Assert.False(model.Equals(other)));
+            Assert.All(equality.Different, other => Assert.True(set.Add(other)));
         }
 
         [Theory]
         [ClassData(typeof(ModelEqualityCases))]
-        public void Equals_NullOrOtherType_ReturnsFalse(String name)
+        public void Equals_NullOrOtherType_ReturnsFalse(TestCase<IModelEquality> testCase)
         {
             // Arrange.
-            var (model, _, _) = ModelEqualityCases.Get(name);
+            var equality = testCase.Value;
+            var model = equality.Model;
 
             // Act & Assert.
             Assert.False(model.Equals(null));
-            Assert.False(model.Equals(name));
+            Assert.False(model.Equals(equality.Name));
         }
 
         [Fact]

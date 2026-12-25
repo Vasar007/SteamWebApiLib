@@ -27,9 +27,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(PriceCultureCases))]
-        public async Task GetSteamAppAsync_IntegerCents_UsesTheSameScaleAcrossCultures(String culture)
+        public async Task GetSteamAppAsync_IntegerCents_UsesTheSameScaleAcrossCultures(TestCase<String> testCase)
         {
             // Arrange.
+            var culture = testCase.Value;
             const Int32 appId = 42;
             var url = $"{SteamClientFixture.StoreUrl}/api/appdetails?appids={appId}";
             var body = PriceSamples.AppResponse(appId, InitialCents, FinalCents, individualCents: 9);
@@ -90,9 +91,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(InvalidPriceBlockCases))]
-        public void FromJson_InvalidPriceBlock_ThrowsInsteadOfReturningZero(String price)
+        public void FromJson_InvalidPriceBlock_ThrowsInsteadOfReturningZero(TestCase<String> testCase)
         {
             // Arrange.
+            var price = testCase.Value;
             var json = @"{""price_overview"":" + price + "}";
 
             // Act & Assert.
@@ -154,10 +156,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(InvalidPriceAmountCases))]
-        public void SerializeObject_InvalidAmount_ThrowsInsteadOfRounding(Double amount)
+        public void SerializeObject_InvalidAmount_ThrowsInsteadOfRounding(TestCase<Double> testCase)
         {
             // Arrange.
-            var price = new PriceOverview { Final = amount };
+            var price = new PriceOverview { Final = testCase.Value };
 
             // Act & Assert.
             Assert.Throws<JsonSerializationException>(() => JsonConvert.SerializeObject(price));

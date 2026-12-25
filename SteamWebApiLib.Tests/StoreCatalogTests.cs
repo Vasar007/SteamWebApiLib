@@ -86,12 +86,12 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(InvalidCatalogConfigurationCases))]
-        public async Task GetAppListAsync_InvalidConfiguration_FailsBeforeSending(String problem)
+        public async Task GetAppListAsync_InvalidConfiguration_FailsBeforeSending(TestCase<CatalogConfiguration> testCase)
         {
             // Arrange.
-            var key = InvalidCatalogConfigurationCases.GetKey(problem);
-            var origin = InvalidCatalogConfigurationCases.GetOrigin(problem);
-            using (var fixture = CatalogFixture.WithConfiguration(key, origin))
+            var configuration = testCase.Value;
+            var key = configuration.Key;
+            using (var fixture = CatalogFixture.WithConfiguration(key, configuration.Origin))
             {
                 // Act.
                 Func<Task> load = () => fixture.Client.GetAppListAsync();
@@ -108,11 +108,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(InvalidCatalogPageCases))]
-        public async Task GetAppListAsync_InvalidSecondPage_RejectsTheCatalog(String problem)
+        public async Task GetAppListAsync_InvalidSecondPage_RejectsTheCatalog(TestCase<InvalidResponse> testCase)
         {
             // Arrange.
-            var body = InvalidCatalogPageCases.GetBody(problem);
-            using (var fixture = CatalogFixture.WithSecondPage(body))
+            using (var fixture = CatalogFixture.WithSecondPage(testCase.Value.Body))
             {
                 // Act.
                 Func<Task> load = () => fixture.Client.GetAppListAsync();
@@ -142,9 +141,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(CatalogUtf8HeaderCases))]
-        public async Task GetAppListAsync_Utf8Body_PreservesAccentedAndDateLikeNames(String contentType)
+        public async Task GetAppListAsync_Utf8Body_PreservesAccentedAndDateLikeNames(TestCase<String> testCase)
         {
             // Arrange.
+            var contentType = testCase.Value;
             const String dateLikeName = "2020-01-01T00:00:00Z";
             using (var fixture = CatalogFixture.WithUtf8Names(contentType, AccentedName, dateLikeName))
             {

@@ -3,26 +3,17 @@ using System.Collections.Generic;
 
 namespace SteamWebApiLib.Tests.TestCases
 {
-    internal sealed class InvalidNewsCases : List<Object[]>
+    internal sealed class InvalidNewsCases : TestCaseSource<InvalidResponse>
     {
-        private static readonly Dictionary<String, String> Responses = new Dictionary<String, String>
-        {
-            { "Missing news object", @"{""other"":{""appid"":$id,""newsitems"":[]}}" },
-            { "Wrong news app ID", @"{""appnews"":{""appid"":7,""newsitems"":[]}}" },
-            { "Missing news items", @"{""appnews"":{""appid"":$id}}" },
-        };
-
         public InvalidNewsCases()
         {
-            foreach (var problem in Responses.Keys)
-            {
-                Add(new Object[] { problem });
-            }
         }
 
-        public static String GetBody(String problem)
+        public override IEnumerable<InvalidResponse> GetCases()
         {
-            return Responses[problem];
+            yield return new InvalidResponse("Missing news object", @"{""other"":{""appid"":$id,""newsitems"":[]}}");
+            yield return new InvalidResponse("Wrong news app ID", @"{""appnews"":{""appid"":7,""newsitems"":[]}}");
+            yield return new InvalidResponse("Missing news items", @"{""appnews"":{""appid"":$id}}");
         }
     }
 }
