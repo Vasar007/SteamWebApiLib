@@ -47,7 +47,7 @@ With the default filter `All`, Steam sorts by helpfulness and always finds more 
 
 | Property | Effect | Default |
 | --- | --- | --- |
-| `Filter` | The order: helpful, recently created or recently updated | `All`, the helpful order |
+| `Filter` | The order: helpful, recently created, recently updated or funny | `All`, the helpful order |
 | `ReviewsPerPage` | The size of a page, up to 100 | 20 reviews |
 | `Language` | One [API language code][languages], such as `english` | `all` |
 | `ReviewType` | Positive or negative reviews | Both |

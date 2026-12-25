@@ -56,6 +56,7 @@ To use unreleased code in your own application, add a reference to the [library 
 ## Propose a change
 
 Open an issue first. Start a branch from `master` and open a pull request to `master`.
+For a change of a request or a response, read [where Steam documents its services](SteamWebApiLib%20-%20Steam%20API.md) first.
 The [build workflow][build] runs the tests in Debug and Release on Windows and Linux. It also checks the format of the code.
 
 ```sh
