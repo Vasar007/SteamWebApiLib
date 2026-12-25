@@ -2,16 +2,16 @@ using System;
 using System.Globalization;
 using System.Linq;
 
-namespace SteamWebApiLib.Tests.Helpers.Stubs.Http
-{
-    internal static class SteamResponses
-    {
-        public const Int32 FirstAppId = 10;
-        public const String FirstAppName = "First game";
-        public const Int32 SecondAppId = 20;
-        public const String SecondAppName = "Second game";
+namespace SteamWebApiLib.Tests.Helpers.Stubs.Http;
 
-        public static readonly String AppList = FormattableString.Invariant($@"{{
+internal static class SteamResponses
+{
+    public const Int32 FirstAppId = 10;
+    public const String FirstAppName = "First game";
+    public const Int32 SecondAppId = 20;
+    public const String SecondAppName = "Second game";
+
+    public static readonly String AppList = FormattableString.Invariant($@"{{
             ""metadata"": {{}},
             ""response"": {{ ""apps"": [
                 {{ ""appid"": {FirstAppId}, ""name"": ""{FirstAppName}"" }},
@@ -19,10 +19,10 @@ namespace SteamWebApiLib.Tests.Helpers.Stubs.Http
             ] }}
         }}");
 
-        public const Int64 NewsId = 123;
-        public const String NewsTitle = "New map";
+    public const Int64 NewsId = 123;
+    public const String NewsTitle = "New map";
 
-        public static readonly String News = FormattableString.Invariant($@"{{
+    public static readonly String News = FormattableString.Invariant($@"{{
             ""appnews"": {{
                 ""appid"": $id,
                 ""newsitems"": [{{
@@ -34,10 +34,10 @@ namespace SteamWebApiLib.Tests.Helpers.Stubs.Http
             }}
         }}");
 
-        public const Int32 FeaturedAppsPerPlatform = 10;
-        public const Int32 FeaturedAppType = 1;
+    public const Int32 FeaturedAppsPerPlatform = 10;
+    public const Int32 FeaturedAppType = 1;
 
-        private static readonly String FeaturedItem = FormattableString.Invariant($@"{{
+    private static readonly String FeaturedItem = FormattableString.Invariant($@"{{
             ""id"": $id, ""type"": {FeaturedAppType}, ""name"": ""Game $id"", ""currency"": ""USD"",
             ""discounted"": true, ""discount_percent"": 25, ""original_price"": 1900, ""final_price"": 1425,
             ""discount_expiration"": 1700000000, ""controller_support"": ""full"",
@@ -46,25 +46,25 @@ namespace SteamWebApiLib.Tests.Helpers.Stubs.Http
             ""small_capsule_image"": ""https://images.invalid/small.jpg""
         }}");
 
-        public const Int32 FirstLinuxAppId = 100;
-        public const Int32 FirstMacAppId = 200;
-        public const Int32 FirstWindowsAppId = 300;
+    public const Int32 FirstLinuxAppId = 100;
+    public const Int32 FirstMacAppId = 200;
+    public const Int32 FirstWindowsAppId = 300;
 
-        public static readonly String FeaturedApps = FormattableString.Invariant($@"{{
+    public static readonly String FeaturedApps = FormattableString.Invariant($@"{{
             ""status"": 1, ""layout"": ""default"", ""large_capsules"": [],
             ""featured_linux"": [{FeaturedItems(FirstLinuxAppId)}],
             ""featured_mac"": [{FeaturedItems(FirstMacAppId)}],
             ""featured_win"": [{FeaturedItems(FirstWindowsAppId)}]
         }}");
 
-        public const Int32 ComingSoonAppId = 101;
-        public const Int32 NewReleaseAppId = 102;
-        public const Int32 SpecialAppId = 103;
-        public const Int32 TopSellerAppId = 104;
-        public const String GenresName = "Genres";
-        public const String TrailersName = "Trailers";
+    public const Int32 ComingSoonAppId = 101;
+    public const Int32 NewReleaseAppId = 102;
+    public const Int32 SpecialAppId = 103;
+    public const Int32 TopSellerAppId = 104;
+    public const String GenresName = "Genres";
+    public const String TrailersName = "Trailers";
 
-        public static readonly String FeaturedCategories = FormattableString.Invariant($@"{{
+    public static readonly String FeaturedCategories = FormattableString.Invariant($@"{{
             ""status"": 1,
             ""coming_soon"": {{ ""items"": [{WithId(FeaturedItem, ComingSoonAppId)}] }},
             ""new_releases"": {{ ""items"": [{WithId(FeaturedItem, NewReleaseAppId)}] }},
@@ -74,10 +74,10 @@ namespace SteamWebApiLib.Tests.Helpers.Stubs.Http
             ""trailerslideshow"": {{ ""name"": ""{TrailersName}"" }}
         }}");
 
-        public const Int32 PackageAppId = 322330;
-        public const String PackageAppName = "Survival game";
+    public const Int32 PackageAppId = 322330;
+    public const String PackageAppName = "Survival game";
 
-        public static readonly String Package = FormattableString.Invariant($@"{{
+    public static readonly String Package = FormattableString.Invariant($@"{{
             ""$id"": {{ ""success"": true, ""data"": {{
                 ""name"": ""Starter pack"", ""purchase_text"": ""Buy the starter pack"",
                 ""page_image"": ""https://images.invalid/page.jpg"",
@@ -89,21 +89,21 @@ namespace SteamWebApiLib.Tests.Helpers.Stubs.Http
             }} }}
         }}");
 
-        public const Int32 RecommendationId = 8123;
-        public const UInt64 AuthorSteamId = 76561198000012345UL;
-        public const Int32 VotesUp = 3;
-        public const Int32 VotesFunny = 2;
-        public const Int32 CommentCount = 1;
-        public const Int32 CriticalReviewId = 8124;
-        public const Int32 GiftReviewId = 8125;
-        public const Int32 AuthorReviews = 13;
-        public const Int32 ReviewScore = 8;
-        public const String ReviewScoreDescription = "Very Positive";
-        public const Int32 TotalPositive = 1154;
-        public const Int32 TotalNegative = 112;
-        public const Int32 TotalReviews = 1266;
+    public const Int32 RecommendationId = 8123;
+    public const UInt64 AuthorSteamId = 76561198000012345UL;
+    public const Int32 VotesUp = 3;
+    public const Int32 VotesFunny = 2;
+    public const Int32 CommentCount = 1;
+    public const Int32 CriticalReviewId = 8124;
+    public const Int32 GiftReviewId = 8125;
+    public const Int32 AuthorReviews = 13;
+    public const Int32 ReviewScore = 8;
+    public const String ReviewScoreDescription = "Very Positive";
+    public const Int32 TotalPositive = 1154;
+    public const Int32 TotalNegative = 112;
+    public const Int32 TotalReviews = 1266;
 
-        public static readonly String Reviews = FormattableString.Invariant($@"{{
+    public static readonly String Reviews = FormattableString.Invariant($@"{{
             ""response"": {{
                 ""query_summary"": {{
                     ""num_reviews"": 3, ""review_score"": {ReviewScore}, ""review_score_desc"": ""{ReviewScoreDescription}"",
@@ -126,11 +126,11 @@ namespace SteamWebApiLib.Tests.Helpers.Stubs.Http
             }}
         }}");
 
-        public const String AppType = "game";
-        public const Int32 RequiredAge = 12;
-        public const String MinimumPcRequirements = "4 GB RAM";
+    public const String AppType = "game";
+    public const Int32 RequiredAge = 12;
+    public const String MinimumPcRequirements = "4 GB RAM";
 
-        public static readonly String AppDetails = FormattableString.Invariant($@"{{
+    public static readonly String AppDetails = FormattableString.Invariant($@"{{
             ""$id"": {{ ""success"": true, ""data"": {{
                 ""steam_appid"": $id, ""type"": ""{AppType}"", ""name"": ""Adventure $id"",
                 ""required_age"": {RequiredAge}, ""supported_languages"": ""English, German"",
@@ -153,15 +153,14 @@ namespace SteamWebApiLib.Tests.Helpers.Stubs.Http
             }} }}
         }}");
 
-        public static String WithId(String template, Int32 id)
-        {
-            return template.Replace("$id", id.ToString(CultureInfo.InvariantCulture));
-        }
+    public static String WithId(String template, Int32 id)
+    {
+        return template.Replace("$id", id.ToString(CultureInfo.InvariantCulture));
+    }
 
-        private static String FeaturedItems(Int32 firstId)
-        {
-            var ids = Enumerable.Range(firstId, FeaturedAppsPerPlatform);
-            return String.Join(",", ids.Select(id => WithId(FeaturedItem, id)));
-        }
+    private static String FeaturedItems(Int32 firstId)
+    {
+        var ids = Enumerable.Range(firstId, FeaturedAppsPerPlatform);
+        return String.Join(",", ids.Select(id => WithId(FeaturedItem, id)));
     }
 }

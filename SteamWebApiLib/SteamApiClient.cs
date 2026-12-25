@@ -21,595 +21,594 @@ using SteamWebApiLib.Models.BriefInfo;
 using SteamWebApiLib.Models.News;
 using SteamWebApiLib.Models.Reviews;
 
-namespace SteamWebApiLib
+namespace SteamWebApiLib;
+
+/// <summary>
+/// Sends requests to Steam and retries HTTP responses with a status of 500 or higher.
+/// The client adds no attempt after a transport error or cancellation.
+/// <see cref="SteamApiConfig.Timeout"/> limits the headers of each attempt and then the body.
+/// </summary>
+public sealed class SteamApiClient : IDisposable
 {
+    private readonly HttpClient _httpClient;
+    private readonly HttpClient _catalogClient;
+
+    // Public host: https://partner.steamgames.com/doc/webapi_overview
+    private const string CatalogOrigin = "https://api.steampowered.com";
+    // Steam documents 50000 as the largest page. The default of 10000 needs about four times more requests.
+    // Page size and filters: https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList
+    private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/?max_results=50000&include_games=true";
+    private const string AllCategories = "&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
+    private const string GamesOnly = "&include_dlc=false&include_software=false&include_videos=false&include_hardware=false";
+
+    private readonly SteamApiConfig _config;
+    private readonly HttpMessageHandler _handler;
+    private readonly HttpMessageHandler _catalogHandler;
+
+    // Not disposed, because a body read can still ask for its state.
+    private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
+
+    private bool _disposedValue;
+
+
     /// <summary>
-    /// Sends requests to Steam and retries HTTP responses with a status of 500 or higher.
-    /// The client adds no attempt after a transport error or cancellation.
-    /// <see cref="SteamApiConfig.Timeout"/> limits the headers of each attempt and then the body.
+    /// Creates a reusable client for Steam requests.
     /// </summary>
-    public sealed class SteamApiClient : IDisposable
+    /// <param name="config">Client settings. Pass null to use the defaults.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="SteamApiConfig.Timeout"/> is out of range.</exception>
+    public SteamApiClient(SteamApiConfig? config = null)
+        : this(config ?? new SteamApiConfig(), CreateHandler(), CreateCatalogHandler())
     {
-        private readonly HttpClient _httpClient;
-        private readonly HttpClient _catalogClient;
+    }
 
-        // Public host: https://partner.steamgames.com/doc/webapi_overview
-        private const string CatalogOrigin = "https://api.steampowered.com";
-        // Steam documents 50000 as the largest page. The default of 10000 needs about four times more requests.
-        // Page size and filters: https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList
-        private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/?max_results=50000&include_games=true";
-        private const string AllCategories = "&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
-        private const string GamesOnly = "&include_dlc=false&include_software=false&include_videos=false&include_hardware=false";
+    private static HttpClientHandler CreateHandler()
+    {
+        return new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All };
+    }
 
-        private readonly SteamApiConfig _config;
-        private readonly HttpMessageHandler _handler;
-        private readonly HttpMessageHandler _catalogHandler;
+    private static HttpClientHandler CreateCatalogHandler()
+    {
+        var handler = CreateHandler();
+        // A redirect must never forward the catalog key to another host.
+        handler.AllowAutoRedirect = false;
+        handler.UseCookies = false;
+        return handler;
+    }
 
-        // Not disposed, because a body read can still ask for its state.
-        private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
+    private SteamApiClient(SteamApiConfig config, HttpMessageHandler handler, HttpMessageHandler catalogHandler)
+    {
+        ValidateHandlers(handler, catalogHandler);
+        _config = config;
+        _handler = handler;
+        _catalogHandler = catalogHandler;
+        _httpClient = new HttpClient(handler) { Timeout = config.Timeout };
+        _catalogClient = new HttpClient(catalogHandler) { Timeout = config.Timeout };
+    }
 
-        private bool _disposedValue;
+    /// <summary>
+    /// Creates a client with independent transports for ordinary requests and the authenticated catalog.
+    /// </summary>
+    /// <param name="config">Endpoints, API key and retry settings.</param>
+    /// <param name="handler">The transport for all requests except the catalog.</param>
+    /// <param name="catalogHandler">A trusted transport that receives the catalog key.</param>
+    /// <returns>A client that owns both handler chains. On failure the caller retains ownership.</returns>
+    /// <remarks>
+    /// Do not change or reuse either chain after construction. A custom catalog handler must
+    /// preserve the destination, avoid redirects and cookies, and keep the key out of logs.
+    /// The client checks redirects and cookies only in HttpClientHandler and SocketsHttpHandler.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="ArgumentException">The chains overlap, are incomplete or allow catalog redirects or cookies.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="SteamApiConfig.Timeout"/> is out of range.</exception>
+    public static SteamApiClient CreateWithHandlers(
+        SteamApiConfig config,
+        HttpMessageHandler handler,
+        HttpMessageHandler catalogHandler
+    )
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentNullException.ThrowIfNull(handler);
+        ArgumentNullException.ThrowIfNull(catalogHandler);
+        return new SteamApiClient(config, handler, catalogHandler);
+    }
 
+    private static void ValidateHandlers(HttpMessageHandler handler, HttpMessageHandler catalogHandler)
+    {
+        var seen = new HashSet<HttpMessageHandler>(ReferenceEqualityComparer.Instance);
 
-        /// <summary>
-        /// Creates a reusable client for Steam requests.
-        /// </summary>
-        /// <param name="config">Client settings. Pass null to use the defaults.</param>
-        /// <exception cref="ArgumentOutOfRangeException"><see cref="SteamApiConfig.Timeout"/> is out of range.</exception>
-        public SteamApiClient(SteamApiConfig? config = null)
-            : this(config ?? new SteamApiConfig(), CreateHandler(), CreateCatalogHandler())
+        HttpMessageHandler Visit(HttpMessageHandler current, string parameter)
         {
-        }
-
-        private static HttpClientHandler CreateHandler()
-        {
-            return new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All };
-        }
-
-        private static HttpClientHandler CreateCatalogHandler()
-        {
-            var handler = CreateHandler();
-            // A redirect must never forward the catalog key to another host.
-            handler.AllowAutoRedirect = false;
-            handler.UseCookies = false;
-            return handler;
-        }
-
-        private SteamApiClient(SteamApiConfig config, HttpMessageHandler handler, HttpMessageHandler catalogHandler)
-        {
-            ValidateHandlers(handler, catalogHandler);
-            _config = config;
-            _handler = handler;
-            _catalogHandler = catalogHandler;
-            _httpClient = new HttpClient(handler) { Timeout = config.Timeout };
-            _catalogClient = new HttpClient(catalogHandler) { Timeout = config.Timeout };
-        }
-
-        /// <summary>
-        /// Creates a client with independent transports for ordinary requests and the authenticated catalog.
-        /// </summary>
-        /// <param name="config">Endpoints, API key and retry settings.</param>
-        /// <param name="handler">The transport for all requests except the catalog.</param>
-        /// <param name="catalogHandler">A trusted transport that receives the catalog key.</param>
-        /// <returns>A client that owns both handler chains. On failure the caller retains ownership.</returns>
-        /// <remarks>
-        /// Do not change or reuse either chain after construction. A custom catalog handler must
-        /// preserve the destination, avoid redirects and cookies, and keep the key out of logs.
-        /// The client checks redirects and cookies only in HttpClientHandler and SocketsHttpHandler.
-        /// </remarks>
-        /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        /// <exception cref="ArgumentException">The chains overlap, are incomplete or allow catalog redirects or cookies.</exception>
-        /// <exception cref="ArgumentOutOfRangeException"><see cref="SteamApiConfig.Timeout"/> is out of range.</exception>
-        public static SteamApiClient CreateWithHandlers(
-            SteamApiConfig config,
-            HttpMessageHandler handler,
-            HttpMessageHandler catalogHandler
-        )
-        {
-            ArgumentNullException.ThrowIfNull(config);
-            ArgumentNullException.ThrowIfNull(handler);
-            ArgumentNullException.ThrowIfNull(catalogHandler);
-            return new SteamApiClient(config, handler, catalogHandler);
-        }
-
-        private static void ValidateHandlers(HttpMessageHandler handler, HttpMessageHandler catalogHandler)
-        {
-            var seen = new HashSet<HttpMessageHandler>(ReferenceEqualityComparer.Instance);
-
-            HttpMessageHandler Visit(HttpMessageHandler current, string parameter)
+            while (seen.Add(current))
             {
-                while (seen.Add(current))
-                {
-                    if (current is not DelegatingHandler wrapper) return current;
-                    current = wrapper.InnerHandler ?? throw new ArgumentException("Missing inner handler.", parameter);
-                }
-
-                throw new ArgumentException("Handler chains must be separate and acyclic.", parameter);
+                if (current is not DelegatingHandler wrapper) return current;
+                current = wrapper.InnerHandler ?? throw new ArgumentException("Missing inner handler.", parameter);
             }
 
-            Visit(handler, nameof(handler));
-            var transport = Visit(catalogHandler, nameof(catalogHandler));
-            if (transport is HttpClientHandler { AllowAutoRedirect: true } or HttpClientHandler { UseCookies: true }
-                or SocketsHttpHandler { AllowAutoRedirect: true } or SocketsHttpHandler { UseCookies: true })
-            {
-                throw new ArgumentException("Disable catalog redirects and cookies.", nameof(catalogHandler));
-            }
+            throw new ArgumentException("Handler chains must be separate and acyclic.", parameter);
         }
 
-        /// <summary>
-        /// Reads the complete Steam Store catalog. If a page fails, the call returns no partial list.
-        /// </summary>
-        /// <remarks>Set <see cref="SteamApiConfig.ApiKey"/> and keep the default Web API address.</remarks>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        /// <returns>App IDs and names in catalog order.</returns>
-        /// <exception cref="InvalidOperationException">The API key or Web API address is invalid.</exception>
-        /// <exception cref="HttpRequestException">The transport failed or the final HTTP status was not 200.</exception>
-        /// <exception cref="SteamApiBadRequestException">The page or its continuation cursor was invalid.</exception>
-        /// <exception cref="OperationCanceledException">The caller canceled the request or the request timed out.</exception>
-        public async Task<SteamAppBriefInfoList> GetAppListAsync(CancellationToken token = default)
+        Visit(handler, nameof(handler));
+        var transport = Visit(catalogHandler, nameof(catalogHandler));
+        if (transport is HttpClientHandler { AllowAutoRedirect: true } or HttpClientHandler { UseCookies: true }
+            or SocketsHttpHandler { AllowAutoRedirect: true } or SocketsHttpHandler { UseCookies: true })
         {
-            token.ThrowIfCancellationRequested();
-            var key = _config.ApiKey;
-            if (key == null || key.Length != 32 || !key.All(Uri.IsHexDigit))
+            throw new ArgumentException("Disable catalog redirects and cookies.", nameof(catalogHandler));
+        }
+    }
+
+    /// <summary>
+    /// Reads the complete Steam Store catalog. If a page fails, the call returns no partial list.
+    /// </summary>
+    /// <remarks>Set <see cref="SteamApiConfig.ApiKey"/> and keep the default Web API address.</remarks>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    /// <returns>App IDs and names in catalog order.</returns>
+    /// <exception cref="InvalidOperationException">The API key or Web API address is invalid.</exception>
+    /// <exception cref="HttpRequestException">The transport failed or the final HTTP status was not 200.</exception>
+    /// <exception cref="SteamApiBadRequestException">The page or its continuation cursor was invalid.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled the request or the request timed out.</exception>
+    public async Task<SteamAppBriefInfoList> GetAppListAsync(CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var key = _config.ApiKey;
+        if (key == null || key.Length != 32 || !key.All(Uri.IsHexDigit))
+        {
+            throw new InvalidOperationException(
+                "Set SteamApiConfig.ApiKey to a 32-digit hexadecimal Steam Web API key."
+            );
+        }
+
+        if (!Uri.TryCreate(_config.SteamPoweredBaseUrl, UriKind.Absolute, out var origin) ||
+            origin.AbsoluteUri != CatalogOrigin + "/")
+        {
+            throw new InvalidOperationException("The catalog requires " + CatalogOrigin + ".");
+        }
+
+        var pageUrl = CatalogUrl + (_config.CatalogGamesOnly ? GamesOnly : AllCategories);
+        var apps = new List<SteamAppBriefInfo>();
+        int cursor = 0;
+        do
+        {
+            var url = pageUrl;
+            if (cursor != 0)
             {
-                throw new InvalidOperationException(
-                    "Set SteamApiConfig.ApiKey to a 32-digit hexadecimal Steam Web API key."
-                );
+                url += "&last_appid=" + cursor.ToString(CultureInfo.InvariantCulture);
             }
 
-            if (!Uri.TryCreate(_config.SteamPoweredBaseUrl, UriKind.Absolute, out var origin) ||
-                origin.AbsoluteUri != CatalogOrigin + "/")
+            using (var response = await SendAsync(_catalogClient, url, key, token).ConfigureAwait(false))
             {
-                throw new InvalidOperationException("The catalog requires " + CatalogOrigin + ".");
-            }
-
-            var pageUrl = CatalogUrl + (_config.CatalogGamesOnly ? GamesOnly : AllCategories);
-            var apps = new List<SteamAppBriefInfo>();
-            int cursor = 0;
-            do
-            {
-                var url = pageUrl;
-                if (cursor != 0)
-                {
-                    url += "&last_appid=" + cursor.ToString(CultureInfo.InvariantCulture);
-                }
-
-                using (var response = await SendAsync(_catalogClient, url, key, token).ConfigureAwait(false))
-                {
-                    token.ThrowIfCancellationRequested();
-                    if (response.StatusCode != HttpStatusCode.OK)
-                    {
-                        throw new HttpRequestException(
-                            $"The Steam catalog returned HTTP {(int)response.StatusCode}.",
-                            inner: null,
-                            statusCode: response.StatusCode
-                        );
-                    }
-
-                    using (var reader = await OpenBodyAsync(_catalogClient, response, token).ConfigureAwait(false))
-                    {
-                        cursor = CatalogPageReader.Read(reader, apps, cursor, token);
-                    }
-                }
                 token.ThrowIfCancellationRequested();
-            }
-            while (cursor != 0);
-
-            return new SteamAppBriefInfoList { Apps = apps.ToArray() };
-        }
-
-        /// <summary>
-        /// Reads one page of reviews. Pass the returned cursor to request the next page.
-        /// </summary>
-        /// <param name="request">App ID, review filters and page selection.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        /// <returns>A page of reviews. An empty list is valid.</returns>
-        /// <exception cref="NotSupportedException">The request has a start offset but no cursor.</exception>
-        /// <exception cref="SteamApiBadRequestException">Steam returned no review page, for example for an unknown app.</exception>
-        public async Task<ReviewsResponse> GetReviewsAsync(GetReviewsRequest request,
-            CancellationToken token = default)
-        {
-            var queryParameters = new QueryParametersBuilder();
-            queryParameters.AppendParameter("input_json", CreateReviewsInput(request));
-
-            // Address: https://partner.steamgames.com/doc/webapi/IUserReviewsService#GetAppReviews
-            var url = _config.SteamPoweredBaseUrl.TrimEnd('/') + "/IUserReviewsService/GetAppReviews/v1/" + queryParameters;
-            var page = await GetAsync(url, reader => ResponseReader.ReadField<ReviewsResponse>(reader, "response"), token).ConfigureAwait(false);
-            var count = page?.QuerySummary?.NumReviews;
-            if (page == null || (page.Reviews == null && count != 0) || (page.Reviews is { Count: 0 } && count > 0))
-            {
-                throw new SteamApiBadRequestException("Steam did not return a page of reviews.");
-            }
-
-            // Steam omits the list on the page after the last review.
-            page.Reviews ??= new List<Review>();
-            if (count == ResponseContractResolver.MissingCount) page.QuerySummary!.NumReviews = 0;
-            return page;
-        }
-
-        private static string CreateReviewsInput(GetReviewsRequest request)
-        {
-            // Fields, limits and types: https://partner.steamgames.com/doc/webapi/IUserReviewsService#GetAppReviews
-            var input = new JObject
-            {
-                ["appid"] = request.AppId,
-                // The values of both enums match the Steam codes.
-                ["filter"] = (int)request.Filter,
-                ["review_type"] = (int)request.ReviewType,
-                // These codes differ from the enum values.
-                // https://partner.steamgames.com/doc/webapi/IUserReviewsService#EUserReviewsPurchaseType
-                ["purchase_type"] = request.PurchaseType switch
+                if (response.StatusCode != HttpStatusCode.OK)
                 {
-                    ReviewPurchaseType.SteamPurchase => 0,
-                    ReviewPurchaseType.NonSteamPurchase => 2,
-                    _ => 1,
-                },
-            };
-            if (!string.IsNullOrWhiteSpace(request.Language)) input["languages"] = new JArray(request.Language);
-            if (request.DayRange.HasValue) input["day_range"] = request.DayRange.Value;
-            if (request.ReviewsPerPage.HasValue) input["num_per_page"] = request.ReviewsPerPage.Value;
-            if (request.IncludeOffTopicActivity) input["filter_offtopic_activity"] = false;
-            if (request.CreatedFrom.HasValue || request.CreatedTo.HasValue)
-            {
-                // Steam ignores a range if one side is missing or zero.
-                input["date_range_start"] = ToSteamTime(request.CreatedFrom ?? DateTimeOffset.MinValue, roundUp: true);
-                input["date_range_end"] = ToSteamTime(request.CreatedTo ?? DateTimeOffset.MaxValue, roundUp: false);
+                    throw new HttpRequestException(
+                        $"The Steam catalog returned HTTP {(int)response.StatusCode}.",
+                        inner: null,
+                        statusCode: response.StatusCode
+                    );
+                }
+
+                using (var reader = await OpenBodyAsync(_catalogClient, response, token).ConfigureAwait(false))
+                {
+                    cursor = CatalogPageReader.Read(reader, apps, cursor, token);
+                }
             }
-            if (!string.IsNullOrWhiteSpace(request.Cursor))
+            token.ThrowIfCancellationRequested();
+        }
+        while (cursor != 0);
+
+        return new SteamAppBriefInfoList { Apps = apps.ToArray() };
+    }
+
+    /// <summary>
+    /// Reads one page of reviews. Pass the returned cursor to request the next page.
+    /// </summary>
+    /// <param name="request">App ID, review filters and page selection.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    /// <returns>A page of reviews. An empty list is valid.</returns>
+    /// <exception cref="NotSupportedException">The request has a start offset but no cursor.</exception>
+    /// <exception cref="SteamApiBadRequestException">Steam returned no review page, for example for an unknown app.</exception>
+    public async Task<ReviewsResponse> GetReviewsAsync(GetReviewsRequest request,
+        CancellationToken token = default)
+    {
+        var queryParameters = new QueryParametersBuilder();
+        queryParameters.AppendParameter("input_json", CreateReviewsInput(request));
+
+        // Address: https://partner.steamgames.com/doc/webapi/IUserReviewsService#GetAppReviews
+        var url = _config.SteamPoweredBaseUrl.TrimEnd('/') + "/IUserReviewsService/GetAppReviews/v1/" + queryParameters;
+        var page = await GetAsync(url, reader => ResponseReader.ReadField<ReviewsResponse>(reader, "response"), token).ConfigureAwait(false);
+        var count = page?.QuerySummary?.NumReviews;
+        if (page == null || (page.Reviews == null && count != 0) || (page.Reviews is { Count: 0 } && count > 0))
+        {
+            throw new SteamApiBadRequestException("Steam did not return a page of reviews.");
+        }
+
+        // Steam omits the list on the page after the last review.
+        page.Reviews ??= new List<Review>();
+        if (count == ResponseContractResolver.MissingCount) page.QuerySummary!.NumReviews = 0;
+        return page;
+    }
+
+    private static string CreateReviewsInput(GetReviewsRequest request)
+    {
+        // Fields, limits and types: https://partner.steamgames.com/doc/webapi/IUserReviewsService#GetAppReviews
+        var input = new JObject
+        {
+            ["appid"] = request.AppId,
+            // The values of both enums match the Steam codes.
+            ["filter"] = (int)request.Filter,
+            ["review_type"] = (int)request.ReviewType,
+            // These codes differ from the enum values.
+            // https://partner.steamgames.com/doc/webapi/IUserReviewsService#EUserReviewsPurchaseType
+            ["purchase_type"] = request.PurchaseType switch
             {
-                input["cursor"] = request.Cursor;
-            }
+                ReviewPurchaseType.SteamPurchase => 0,
+                ReviewPurchaseType.NonSteamPurchase => 2,
+                _ => 1,
+            },
+        };
+        if (!string.IsNullOrWhiteSpace(request.Language)) input["languages"] = new JArray(request.Language);
+        if (request.DayRange.HasValue) input["day_range"] = request.DayRange.Value;
+        if (request.ReviewsPerPage.HasValue) input["num_per_page"] = request.ReviewsPerPage.Value;
+        if (request.IncludeOffTopicActivity) input["filter_offtopic_activity"] = false;
+        if (request.CreatedFrom.HasValue || request.CreatedTo.HasValue)
+        {
+            // Steam ignores a range if one side is missing or zero.
+            input["date_range_start"] = ToSteamTime(request.CreatedFrom ?? DateTimeOffset.MinValue, roundUp: true);
+            input["date_range_end"] = ToSteamTime(request.CreatedTo ?? DateTimeOffset.MaxValue, roundUp: false);
+        }
+        if (!string.IsNullOrWhiteSpace(request.Cursor))
+        {
+            input["cursor"] = request.Cursor;
+        }
 #pragma warning disable CS0618 // An ignored offset would return the wrong page, so the client still checks it.
-            else if (request.StartOffset is not (null or 0))
+        else if (request.StartOffset is not (null or 0))
 #pragma warning restore CS0618
+        {
+            throw new NotSupportedException("Steam no longer supports a start offset. Use a cursor.");
+        }
+        return input.ToString(Formatting.None);
+    }
+
+    private static long ToSteamTime(DateTimeOffset time, bool roundUp)
+    {
+        var seconds = time.ToUnixTimeSeconds();
+        if (roundUp && time.Ticks % TimeSpan.TicksPerSecond != 0) seconds++;
+        return Math.Clamp(seconds, 1, uint.MaxValue);
+    }
+
+    /// <summary>
+    /// Reads news for the requested app.
+    /// </summary>
+    /// <param name="request">App ID and news filters.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    public async Task<SteamAppNews> GetAppNewsAsync(GetNewsRequest request,
+        CancellationToken token = default)
+    {
+        var queryParameters = new QueryParametersBuilder();
+        queryParameters.AppendParameter("format", "json");
+        var appId = request.AppId;
+        queryParameters.AppendParameter("appid", appId);
+        queryParameters.AppendParameter("maxlength", request.MaxLength);
+        queryParameters.AppendParameter("enddate", request.EndDate?.ToUnixTimeSeconds());
+        queryParameters.AppendParameter("count", request.Count);
+
+        // Address and parameters: https://partner.steamgames.com/doc/webapi/ISteamNews#GetNewsForApp
+        var url = _config.SteamPoweredBaseUrl.TrimEnd('/') + "/ISteamNews/GetNewsForApp/v0002/" + queryParameters;
+        var news = await GetAsync(url, reader => ResponseReader.ReadField<SteamAppNews>(reader, "appnews"), token).ConfigureAwait(false);
+        if (news?.AppId != appId || news.NewsItems == null)
+        {
+            throw new SteamApiBadRequestException("Steam returned an invalid news response.");
+        }
+        return news;
+    }
+
+    /// <summary>
+    /// Reads app details.
+    /// </summary>
+    /// <param name="appId">Steam app ID.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    /// <returns>Store details. A missing price does not mean the app is free.</returns>
+    public Task<SteamApp> GetSteamAppAsync(int appId, CancellationToken token = default)
+    {
+        return GetSteamAppAsync(appId, CountryCode.Unknown, Language.Unknown, token);
+    }
+
+    /// <summary>
+    /// Reads app details for a store region.
+    /// </summary>
+    /// <param name="appId">Steam app ID.</param>
+    /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    /// <returns>Store details. A missing price does not mean the app is free.</returns>
+    public Task<SteamApp> GetSteamAppAsync(int appId, CountryCode countryCode,
+        CancellationToken token = default)
+    {
+        return GetSteamAppAsync(appId, countryCode, Language.Unknown, token);
+    }
+
+    /// <summary>
+    /// Reads app details for a store region and language.
+    /// </summary>
+    /// <param name="appId">Steam app ID.</param>
+    /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+    /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    /// <returns>Store details. A missing price does not mean the app is free.</returns>
+    public async Task<SteamApp> GetSteamAppAsync(int appId, CountryCode countryCode,
+        Language language, CancellationToken token = default)
+    {
+        var queryParameters = new QueryParametersBuilder();
+        queryParameters.AppendParameter("appids", appId);
+        var url = CreateStoreUrl("appdetails", queryParameters, countryCode, language);
+        var app = await GetAsync(url, reader => ResponseReader.ReadDetails<SteamApp>(reader, appId), token).ConfigureAwait(false);
+        if (app.SteamAppId != appId)
+        {
+            throw new SteamApiBadRequestException("Steam returned a different app ID.");
+        }
+        return app;
+    }
+
+    /// <summary>
+    /// Reads featured apps by platform.
+    /// </summary>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    public Task<FeaturedApps> GetFeaturedAppsAsync(CancellationToken token = default)
+    {
+        return GetFeaturedAppsAsync(CountryCode.Unknown, Language.Unknown, token);
+    }
+
+    /// <summary>
+    /// Reads featured apps by platform for a store region.
+    /// </summary>
+    /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    public Task<FeaturedApps> GetFeaturedAppsAsync(CountryCode countryCode,
+        CancellationToken token = default)
+    {
+        return GetFeaturedAppsAsync(countryCode, Language.Unknown, token);
+    }
+
+    /// <summary>
+    /// Reads featured apps by platform for a store region and language.
+    /// </summary>
+    /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+    /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    public async Task<FeaturedApps> GetFeaturedAppsAsync(CountryCode countryCode,
+        Language language, CancellationToken token = default)
+    {
+        var url = CreateStoreUrl("featured", new QueryParametersBuilder(), countryCode, language);
+        var apps = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedApps>, token).ConfigureAwait(false);
+        if (apps == null || (apps.FeaturedWin == null && apps.FeaturedMac == null &&
+            apps.FeaturedLinux == null && apps.LargeCapsules == null))
+        {
+            throw new SteamApiBadRequestException("Steam did not return any featured app lists.");
+        }
+        return apps;
+    }
+
+    /// <summary>
+    /// Reads featured items by category.
+    /// </summary>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    public Task<FeaturedCategories> GetFeaturedCategoriesAsync(
+        CancellationToken token = default)
+    {
+        return GetFeaturedCategoriesAsync(CountryCode.Unknown, Language.Unknown, token);
+    }
+
+    /// <summary>
+    /// Reads featured items by category for a store region.
+    /// </summary>
+    /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    public Task<FeaturedCategories> GetFeaturedCategoriesAsync(CountryCode countryCode,
+        CancellationToken token = default)
+    {
+        return GetFeaturedCategoriesAsync(countryCode, Language.Unknown, token);
+    }
+
+    /// <summary>
+    /// Reads featured items by category for a store region and language.
+    /// </summary>
+    /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+    /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    public async Task<FeaturedCategories> GetFeaturedCategoriesAsync(CountryCode countryCode,
+        Language language, CancellationToken token = default)
+    {
+        var url = CreateStoreUrl("featuredcategories", new QueryParametersBuilder(), countryCode, language);
+        var categories = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedCategories>, token).ConfigureAwait(false);
+        if (categories == null || (categories.ComingSoon == null && categories.NewReleases == null &&
+            categories.TopSellers == null && categories.Specials == null && categories.Genres == null &&
+            categories.TrailerSlideshow == null))
+        {
+            throw new SteamApiBadRequestException("Steam did not return any featured categories.");
+        }
+        return categories;
+    }
+
+    /// <summary>
+    /// Reads package details.
+    /// </summary>
+    /// <param name="packageId">Steam package ID.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    public Task<PackageInfo> GetPackageInfoAsync(int packageId,
+        CancellationToken token = default)
+    {
+        return GetPackageInfoAsync(packageId, CountryCode.Unknown, Language.Unknown,
+                                         token);
+    }
+
+    /// <summary>
+    /// Reads package details for a store region.
+    /// </summary>
+    /// <param name="packageId">Steam package ID.</param>
+    /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    public Task<PackageInfo> GetPackageInfoAsync(int packageId, CountryCode countryCode,
+        CancellationToken token = default)
+    {
+        return GetPackageInfoAsync(packageId, countryCode, Language.Unknown, token);
+    }
+
+    /// <summary>
+    /// Reads package details for a store region and language.
+    /// </summary>
+    /// <param name="packageId">Steam package ID.</param>
+    /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
+    /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
+    /// <param name="token">Cancels the request and any retry delay.</param>
+    public async Task<PackageInfo> GetPackageInfoAsync(int packageId, CountryCode countryCode,
+        Language language, CancellationToken token = default)
+    {
+        var queryParameters = new QueryParametersBuilder();
+        queryParameters.AppendParameter("packageids", packageId);
+        var url = CreateStoreUrl("packagedetails", queryParameters, countryCode, language);
+        var package = await GetAsync(url, reader => ResponseReader.ReadDetails<PackageInfo>(reader, packageId), token).ConfigureAwait(false);
+        package.SteamPackageId = packageId;
+        return package;
+    }
+
+    private string CreateStoreUrl(string method, QueryParametersBuilder parameters, CountryCode countryCode,
+        Language language)
+    {
+        if (countryCode != CountryCode.Unknown)
+        {
+            parameters.AppendParameter("cc", CountryCodeConverter.GetCountryCodeStringValue(countryCode));
+        }
+        if (language != Language.Unknown)
+        {
+            parameters.AppendParameter("l", language.ToString().ToLowerInvariant());
+        }
+        // Steam has no official documentation for the methods below /api/ or their parameters.
+        // They are appdetails, packagedetails, featured and featuredcategories.
+        return _config.SteamStoreBaseUrl.TrimEnd('/') + "/api/" + method + parameters;
+    }
+
+    private async Task<T> GetAsync<T>(string url, Func<JsonReader, T> read, CancellationToken token)
+    {
+        using (var response = await SendAsync(_httpClient, url, key: null, token).ConfigureAwait(false))
+        {
+            response.EnsureSuccessStatusCode();
+            using (var reader = await OpenBodyAsync(_httpClient, response, token).ConfigureAwait(false))
             {
-                throw new NotSupportedException("Steam no longer supports a start offset. Use a cursor.");
+                return read(reader);
             }
-            return input.ToString(Formatting.None);
         }
+    }
 
-        private static long ToSteamTime(DateTimeOffset time, bool roundUp)
+    /// <summary>
+    /// Returns after the headers arrive, so a broken error body cannot hide the status or prevent a retry.
+    /// </summary>
+    private async Task<HttpResponseMessage> SendAsync(HttpClient client, string url, string? key, CancellationToken token)
+    {
+        ObjectDisposedException.ThrowIf(_disposedValue, this);
+        using (var stop = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token))
         {
-            var seconds = time.ToUnixTimeSeconds();
-            if (roundUp && time.Ticks % TimeSpan.TicksPerSecond != 0) seconds++;
-            return Math.Clamp(seconds, 1, uint.MaxValue);
-        }
-
-        /// <summary>
-        /// Reads news for the requested app.
-        /// </summary>
-        /// <param name="request">App ID and news filters.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        public async Task<SteamAppNews> GetAppNewsAsync(GetNewsRequest request,
-            CancellationToken token = default)
-        {
-            var queryParameters = new QueryParametersBuilder();
-            queryParameters.AppendParameter("format", "json");
-            var appId = request.AppId;
-            queryParameters.AppendParameter("appid", appId);
-            queryParameters.AppendParameter("maxlength", request.MaxLength);
-            queryParameters.AppendParameter("enddate", request.EndDate?.ToUnixTimeSeconds());
-            queryParameters.AppendParameter("count", request.Count);
-
-            // Address and parameters: https://partner.steamgames.com/doc/webapi/ISteamNews#GetNewsForApp
-            var url = _config.SteamPoweredBaseUrl.TrimEnd('/') + "/ISteamNews/GetNewsForApp/v0002/" + queryParameters;
-            var news = await GetAsync(url, reader => ResponseReader.ReadField<SteamAppNews>(reader, "appnews"), token).ConfigureAwait(false);
-            if (news?.AppId != appId || news.NewsItems == null)
+            try
             {
-                throw new SteamApiBadRequestException("Steam returned an invalid news response.");
+                return await GetRetryPolicy().ExecuteAsync(ct => SendOnceAsync(client, url, key, ct), stop.Token).ConfigureAwait(false);
             }
-            return news;
-        }
-
-        /// <summary>
-        /// Reads app details.
-        /// </summary>
-        /// <param name="appId">Steam app ID.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        /// <returns>Store details. A missing price does not mean the app is free.</returns>
-        public Task<SteamApp> GetSteamAppAsync(int appId, CancellationToken token = default)
-        {
-            return GetSteamAppAsync(appId, CountryCode.Unknown, Language.Unknown, token);
-        }
-
-        /// <summary>
-        /// Reads app details for a store region.
-        /// </summary>
-        /// <param name="appId">Steam app ID.</param>
-        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        /// <returns>Store details. A missing price does not mean the app is free.</returns>
-        public Task<SteamApp> GetSteamAppAsync(int appId, CountryCode countryCode,
-            CancellationToken token = default)
-        {
-            return GetSteamAppAsync(appId, countryCode, Language.Unknown, token);
-        }
-
-        /// <summary>
-        /// Reads app details for a store region and language.
-        /// </summary>
-        /// <param name="appId">Steam app ID.</param>
-        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
-        /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        /// <returns>Store details. A missing price does not mean the app is free.</returns>
-        public async Task<SteamApp> GetSteamAppAsync(int appId, CountryCode countryCode,
-            Language language, CancellationToken token = default)
-        {
-            var queryParameters = new QueryParametersBuilder();
-            queryParameters.AppendParameter("appids", appId);
-            var url = CreateStoreUrl("appdetails", queryParameters, countryCode, language);
-            var app = await GetAsync(url, reader => ResponseReader.ReadDetails<SteamApp>(reader, appId), token).ConfigureAwait(false);
-            if (app.SteamAppId != appId)
+            catch (OperationCanceledException error) when (stop.IsCancellationRequested)
             {
-                throw new SteamApiBadRequestException("Steam returned a different app ID.");
+                throw CreateCanceledError(error, token);
             }
-            return app;
         }
+    }
 
-        /// <summary>
-        /// Reads featured apps by platform.
-        /// </summary>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        public Task<FeaturedApps> GetFeaturedAppsAsync(CancellationToken token = default)
+    private async Task<HttpResponseMessage> SendOnceAsync(HttpClient client, string url, string? key, CancellationToken token)
+    {
+        using (var request = new HttpRequestMessage(HttpMethod.Get, url))
         {
-            return GetFeaturedAppsAsync(CountryCode.Unknown, Language.Unknown, token);
-        }
-
-        /// <summary>
-        /// Reads featured apps by platform for a store region.
-        /// </summary>
-        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        public Task<FeaturedApps> GetFeaturedAppsAsync(CountryCode countryCode,
-            CancellationToken token = default)
-        {
-            return GetFeaturedAppsAsync(countryCode, Language.Unknown, token);
-        }
-
-        /// <summary>
-        /// Reads featured apps by platform for a store region and language.
-        /// </summary>
-        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
-        /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        public async Task<FeaturedApps> GetFeaturedAppsAsync(CountryCode countryCode,
-            Language language, CancellationToken token = default)
-        {
-            var url = CreateStoreUrl("featured", new QueryParametersBuilder(), countryCode, language);
-            var apps = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedApps>, token).ConfigureAwait(false);
-            if (apps == null || (apps.FeaturedWin == null && apps.FeaturedMac == null &&
-                apps.FeaturedLinux == null && apps.LargeCapsules == null))
+            if (key != null)
             {
-                throw new SteamApiBadRequestException("Steam did not return any featured app lists.");
+                // Handler settings can change until the first request.
+                ValidateHandlers(_handler, _catalogHandler);
+                // Steam accepts the key in this header: https://partner.steamgames.com/doc/webapi_overview/auth
+                request.Headers.Add("x-webapi-key", key);
             }
-            return apps;
-        }
 
-        /// <summary>
-        /// Reads featured items by category.
-        /// </summary>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        public Task<FeaturedCategories> GetFeaturedCategoriesAsync(
-            CancellationToken token = default)
-        {
-            return GetFeaturedCategoriesAsync(CountryCode.Unknown, Language.Unknown, token);
+            return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
         }
+    }
 
-        /// <summary>
-        /// Reads featured items by category for a store region.
-        /// </summary>
-        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        public Task<FeaturedCategories> GetFeaturedCategoriesAsync(CountryCode countryCode,
-            CancellationToken token = default)
-        {
-            return GetFeaturedCategoriesAsync(countryCode, Language.Unknown, token);
-        }
+    /// <summary>
+    /// Reports the token of the caller, or the token of the client after <see cref="Dispose"/>.
+    /// </summary>
+    private TaskCanceledException CreateCanceledError(Exception error, CancellationToken token)
+    {
+        return new TaskCanceledException(null, error, token.IsCancellationRequested ? token : _lifetime.Token);
+    }
 
-        /// <summary>
-        /// Reads featured items by category for a store region and language.
-        /// </summary>
-        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
-        /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        public async Task<FeaturedCategories> GetFeaturedCategoriesAsync(CountryCode countryCode,
-            Language language, CancellationToken token = default)
+    private async Task<JsonTextReader> OpenBodyAsync(HttpClient client, HttpResponseMessage response,
+        CancellationToken token)
+    {
+        byte[] body;
+        // The client no longer controls the request after the headers, so the body needs its own limit.
+        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token))
         {
-            var url = CreateStoreUrl("featuredcategories", new QueryParametersBuilder(), countryCode, language);
-            var categories = await GetAsync(url, ResponseReader.ReadStorePage<FeaturedCategories>, token).ConfigureAwait(false);
-            if (categories == null || (categories.ComingSoon == null && categories.NewReleases == null &&
-                categories.TopSellers == null && categories.Specials == null && categories.Genres == null &&
-                categories.TrailerSlideshow == null))
+            timeout.CancelAfter(client.Timeout);
+            try
             {
-                throw new SteamApiBadRequestException("Steam did not return any featured categories.");
+                // Buffered bytes stay complete, even if a custom handler read the content stream before.
+                body = await response.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false);
             }
-            return categories;
-        }
-
-        /// <summary>
-        /// Reads package details.
-        /// </summary>
-        /// <param name="packageId">Steam package ID.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        public Task<PackageInfo> GetPackageInfoAsync(int packageId,
-            CancellationToken token = default)
-        {
-            return GetPackageInfoAsync(packageId, CountryCode.Unknown, Language.Unknown,
-                                             token);
-        }
-
-        /// <summary>
-        /// Reads package details for a store region.
-        /// </summary>
-        /// <param name="packageId">Steam package ID.</param>
-        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        public Task<PackageInfo> GetPackageInfoAsync(int packageId, CountryCode countryCode,
-            CancellationToken token = default)
-        {
-            return GetPackageInfoAsync(packageId, countryCode, Language.Unknown, token);
-        }
-
-        /// <summary>
-        /// Reads package details for a store region and language.
-        /// </summary>
-        /// <param name="packageId">Steam package ID.</param>
-        /// <param name="countryCode">Store region for prices and currency. Use <see cref="CountryCode.Unknown"/> to omit it.</param>
-        /// <param name="language">Language for store text. Use <see cref="Language.Unknown"/> to omit it.</param>
-        /// <param name="token">Cancels the request and any retry delay.</param>
-        public async Task<PackageInfo> GetPackageInfoAsync(int packageId, CountryCode countryCode,
-            Language language, CancellationToken token = default)
-        {
-            var queryParameters = new QueryParametersBuilder();
-            queryParameters.AppendParameter("packageids", packageId);
-            var url = CreateStoreUrl("packagedetails", queryParameters, countryCode, language);
-            var package = await GetAsync(url, reader => ResponseReader.ReadDetails<PackageInfo>(reader, packageId), token).ConfigureAwait(false);
-            package.SteamPackageId = packageId;
-            return package;
-        }
-
-        private string CreateStoreUrl(string method, QueryParametersBuilder parameters, CountryCode countryCode,
-            Language language)
-        {
-            if (countryCode != CountryCode.Unknown)
+            catch (Exception error) when (timeout.IsCancellationRequested)
             {
-                parameters.AppendParameter("cc", CountryCodeConverter.GetCountryCodeStringValue(countryCode));
-            }
-            if (language != Language.Unknown)
-            {
-                parameters.AppendParameter("l", language.ToString().ToLowerInvariant());
-            }
-            // Steam has no official documentation for the methods below /api/ or their parameters.
-            // They are appdetails, packagedetails, featured and featuredcategories.
-            return _config.SteamStoreBaseUrl.TrimEnd('/') + "/api/" + method + parameters;
-        }
+                // A transport can report a canceled read as an I/O error.
+                if (token.IsCancellationRequested || _lifetime.IsCancellationRequested) throw CreateCanceledError(error, token);
 
-        private async Task<T> GetAsync<T>(string url, Func<JsonReader, T> read, CancellationToken token)
-        {
-            using (var response = await SendAsync(_httpClient, url, key: null, token).ConfigureAwait(false))
-            {
-                response.EnsureSuccessStatusCode();
-                using (var reader = await OpenBodyAsync(_httpClient, response, token).ConfigureAwait(false))
-                {
-                    return read(reader);
-                }
+                var message = $"Steam did not send the response body in {client.Timeout.TotalSeconds} seconds.";
+                throw new TaskCanceledException(message, new TimeoutException(message, error));
             }
         }
 
-        /// <summary>
-        /// Returns after the headers arrive, so a broken error body cannot hide the status or prevent a retry.
-        /// </summary>
-        private async Task<HttpResponseMessage> SendAsync(HttpClient client, string url, string? key, CancellationToken token)
+        return ResponseReader.Open(new MemoryStream(body), response.Content.Headers.ContentType?.CharSet);
+    }
+
+    #region IDisposable Implementation
+
+    /// <summary>
+    /// Cancels active requests and retry delays, and disposes both the catalog and store HTTP clients.
+    /// </summary>
+    public void Dispose()
+    {
+        if (!_disposedValue)
         {
-            ObjectDisposedException.ThrowIf(_disposedValue, this);
-            using (var stop = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token))
+            _disposedValue = true;
+
+            try
+            {
+                _lifetime.Cancel();
+            }
+            finally
             {
                 try
                 {
-                    return await GetRetryPolicy().ExecuteAsync(ct => SendOnceAsync(client, url, key, ct), stop.Token).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException error) when (stop.IsCancellationRequested)
-                {
-                    throw CreateCanceledError(error, token);
-                }
-            }
-        }
-
-        private async Task<HttpResponseMessage> SendOnceAsync(HttpClient client, string url, string? key, CancellationToken token)
-        {
-            using (var request = new HttpRequestMessage(HttpMethod.Get, url))
-            {
-                if (key != null)
-                {
-                    // Handler settings can change until the first request.
-                    ValidateHandlers(_handler, _catalogHandler);
-                    // Steam accepts the key in this header: https://partner.steamgames.com/doc/webapi_overview/auth
-                    request.Headers.Add("x-webapi-key", key);
-                }
-
-                return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
-            }
-        }
-
-        /// <summary>
-        /// Reports the token of the caller, or the token of the client after <see cref="Dispose"/>.
-        /// </summary>
-        private TaskCanceledException CreateCanceledError(Exception error, CancellationToken token)
-        {
-            return new TaskCanceledException(null, error, token.IsCancellationRequested ? token : _lifetime.Token);
-        }
-
-        private async Task<JsonTextReader> OpenBodyAsync(HttpClient client, HttpResponseMessage response,
-            CancellationToken token)
-        {
-            byte[] body;
-            // The client no longer controls the request after the headers, so the body needs its own limit.
-            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token))
-            {
-                timeout.CancelAfter(client.Timeout);
-                try
-                {
-                    // Buffered bytes stay complete, even if a custom handler read the content stream before.
-                    body = await response.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false);
-                }
-                catch (Exception error) when (timeout.IsCancellationRequested)
-                {
-                    // A transport can report a canceled read as an I/O error.
-                    if (token.IsCancellationRequested || _lifetime.IsCancellationRequested) throw CreateCanceledError(error, token);
-
-                    var message = $"Steam did not send the response body in {client.Timeout.TotalSeconds} seconds.";
-                    throw new TaskCanceledException(message, new TimeoutException(message, error));
-                }
-            }
-
-            return ResponseReader.Open(new MemoryStream(body), response.Content.Headers.ContentType?.CharSet);
-        }
-
-        #region IDisposable Implementation
-
-        /// <summary>
-        /// Cancels active requests and retry delays, and disposes both the catalog and store HTTP clients.
-        /// </summary>
-        public void Dispose()
-        {
-            if (!_disposedValue)
-            {
-                _disposedValue = true;
-
-                try
-                {
-                    _lifetime.Cancel();
+                    _httpClient.Dispose();
                 }
                 finally
                 {
-                    try
-                    {
-                        _httpClient.Dispose();
-                    }
-                    finally
-                    {
-                        _catalogClient.Dispose();
-                    }
+                    _catalogClient.Dispose();
                 }
             }
         }
+    }
 
-        #endregion
+    #endregion
 
-        /// <summary>
-        /// The caller owns the final response. Dispose of each earlier response before the delay.
-        /// </summary>
-        private AsyncRetryPolicy<HttpResponseMessage> GetRetryPolicy()
-        {
-            return Policy.HandleResult<HttpResponseMessage>(
-                r => r.StatusCode >= HttpStatusCode.InternalServerError
-            )
-            .WaitAndRetryAsync(
-                _config.RetryAttempts,
-                attempt => TimeSpan.FromSeconds(Math.Pow(_config.RetryBackoffExponent, attempt)),
-                (outcome, delay) => outcome.Result.Dispose()
-            );
-        }
+    /// <summary>
+    /// The caller owns the final response. Dispose of each earlier response before the delay.
+    /// </summary>
+    private AsyncRetryPolicy<HttpResponseMessage> GetRetryPolicy()
+    {
+        return Policy.HandleResult<HttpResponseMessage>(
+            r => r.StatusCode >= HttpStatusCode.InternalServerError
+        )
+        .WaitAndRetryAsync(
+            _config.RetryAttempts,
+            attempt => TimeSpan.FromSeconds(Math.Pow(_config.RetryBackoffExponent, attempt)),
+            (outcome, delay) => outcome.Result.Dispose()
+        );
     }
 }
