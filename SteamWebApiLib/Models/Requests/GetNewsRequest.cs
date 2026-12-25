@@ -4,6 +4,7 @@ namespace SteamWebApiLib.Models.Requests
 {
     /// <summary>
     /// Options for reading an app's news feed.
+    /// Steam documents these options in <see href="https://partner.steamgames.com/doc/webapi/ISteamNews#GetNewsForApp">GetNewsForApp</see>.
     /// </summary>
     public class GetNewsRequest
     {

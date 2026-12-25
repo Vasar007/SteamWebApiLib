@@ -2,6 +2,7 @@
 {
     /// <summary>
     /// The order in which Steam selects reviews.
+    /// The values are the codes of <see href="https://partner.steamgames.com/doc/webapi/IUserReviewsService#EUserReviewsAppReviewsFilter">EUserReviewsAppReviewsFilter</see>.
     /// </summary>
     public enum ReviewFilter
     {

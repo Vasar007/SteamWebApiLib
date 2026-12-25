@@ -9,6 +9,7 @@ namespace SteamWebApiLib
     {
         /// <summary>
         /// The Web API address for news and reviews. Catalog requests require the default HTTPS origin.
+        /// Steam describes this public host in the <see href="https://partner.steamgames.com/doc/webapi_overview">Web API overview</see>.
         /// </summary>
         public string SteamPoweredBaseUrl { get; set; } = "https://api.steampowered.com";
 
@@ -30,6 +31,7 @@ namespace SteamWebApiLib
 
         /// <summary>
         /// The number of retries for HTTP responses with a status of 500 or higher.
+        /// Steam explains its <see href="https://partner.steamgames.com/doc/webapi_overview/responses#status_codes">HTTP status codes</see>.
         /// </summary>
         public int RetryAttempts { get; set; } = 2;
 

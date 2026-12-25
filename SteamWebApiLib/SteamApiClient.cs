@@ -33,8 +33,10 @@ namespace SteamWebApiLib
         private readonly HttpClient _httpClient;
         private readonly HttpClient _catalogClient;
 
+        // Public host: https://partner.steamgames.com/doc/webapi_overview
         private const string CatalogOrigin = "https://api.steampowered.com";
         // Steam documents 50000 as the largest page. The default of 10000 needs about four times more requests.
+        // Page size and filters: https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList
         private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/?max_results=50000&include_games=true";
         private const string AllCategories = "&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
         private const string GamesOnly = "&include_dlc=false&include_software=false&include_videos=false&include_hardware=false";
@@ -210,6 +212,7 @@ namespace SteamWebApiLib
             var queryParameters = new QueryParametersBuilder();
             queryParameters.AppendParameter("input_json", CreateReviewsInput(request));
 
+            // Address: https://partner.steamgames.com/doc/webapi/IUserReviewsService#GetAppReviews
             var url = _config.SteamPoweredBaseUrl.TrimEnd('/') + "/IUserReviewsService/GetAppReviews/v1/" + queryParameters;
             var page = await GetAsync(url, reader => ResponseReader.ReadField<ReviewsResponse>(reader, "response"), token).ConfigureAwait(false);
             var count = page?.QuerySummary?.NumReviews;
@@ -226,12 +229,15 @@ namespace SteamWebApiLib
 
         private static string CreateReviewsInput(GetReviewsRequest request)
         {
+            // Fields, limits and types: https://partner.steamgames.com/doc/webapi/IUserReviewsService#GetAppReviews
             var input = new JObject
             {
                 ["appid"] = request.AppId,
                 // The values of both enums match the Steam codes.
                 ["filter"] = (int)request.Filter,
                 ["review_type"] = (int)request.ReviewType,
+                // These codes differ from the enum values.
+                // https://partner.steamgames.com/doc/webapi/IUserReviewsService#EUserReviewsPurchaseType
                 ["purchase_type"] = request.PurchaseType switch
                 {
                     ReviewPurchaseType.SteamPurchase => 0,
@@ -283,6 +289,7 @@ namespace SteamWebApiLib
             queryParameters.AppendParameter("enddate", request.EndDate?.ToUnixTimeSeconds());
             queryParameters.AppendParameter("count", request.Count);
 
+            // Address and parameters: https://partner.steamgames.com/doc/webapi/ISteamNews#GetNewsForApp
             var url = _config.SteamPoweredBaseUrl.TrimEnd('/') + "/ISteamNews/GetNewsForApp/v0002/" + queryParameters;
             var news = await GetAsync(url, reader => ResponseReader.ReadField<SteamAppNews>(reader, "appnews"), token).ConfigureAwait(false);
             if (news?.AppId != appId || news.NewsItems == null)
@@ -471,6 +478,8 @@ namespace SteamWebApiLib
             {
                 parameters.AppendParameter("l", language.ToString().ToLowerInvariant());
             }
+            // Steam has no official documentation for the methods below /api/ or their parameters.
+            // They are appdetails, packagedetails, featured and featuredcategories.
             return _config.SteamStoreBaseUrl.TrimEnd('/') + "/api/" + method + parameters;
         }
 
@@ -513,6 +522,7 @@ namespace SteamWebApiLib
                 {
                     // Handler settings can change until the first request.
                     ValidateHandlers(_handler, _catalogHandler);
+                    // Steam accepts the key in this header: https://partner.steamgames.com/doc/webapi_overview/auth
                     request.Headers.Add("x-webapi-key", key);
                 }
 

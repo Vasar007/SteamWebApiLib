@@ -5,6 +5,7 @@ namespace SteamWebApiLib.Models.Reviews
 {
     /// <summary>
     /// A page of reviews and its continuation cursor.
+    /// Steam documents the fields in <see href="https://partner.steamgames.com/doc/webapi/IUserReviewsService#GetAppReviews">GetAppReviews</see>.
     /// </summary>
     public class ReviewsResponse
     {
