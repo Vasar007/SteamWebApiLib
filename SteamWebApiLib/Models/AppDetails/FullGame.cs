@@ -5,7 +5,7 @@ namespace SteamWebApiLib.Models.AppDetails;
 /// <summary>
 /// The game that a DLC, a demo or a soundtrack belongs to.
 /// </summary>
-public class FullGame
+public sealed class FullGame
 {
     /// <summary>
     /// The Steam app ID of the game.

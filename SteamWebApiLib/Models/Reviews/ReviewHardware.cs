@@ -5,7 +5,7 @@ namespace SteamWebApiLib.Models.Reviews;
 /// <summary>
 /// The computer that a reviewer chose to show with a review.
 /// </summary>
-public class ReviewHardware
+public sealed class ReviewHardware
 {
     /// <summary>
     /// The operating system.

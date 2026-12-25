@@ -5,7 +5,7 @@ namespace SteamWebApiLib.Models.AppDetails;
 /// <summary>
 /// The score of an app on Metacritic.
 /// </summary>
-public class Metacritic
+public sealed class Metacritic
 {
     /// <summary>
     /// The score from 0 to 100.
