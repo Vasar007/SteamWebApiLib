@@ -40,7 +40,7 @@ namespace SteamWebApiLib.Models.AppDetails
         public int SteamAppId { get; set; }
 
         /// <summary>
-        /// The age limit from the store. Zero means that Steam gives no numeric limit.
+        /// The minimum age of a player, for example 18. Zero means that the store page sets no minimum age.
         /// </summary>
         [JsonProperty("required_age")]
         public int RequiredAge { get; set; }
