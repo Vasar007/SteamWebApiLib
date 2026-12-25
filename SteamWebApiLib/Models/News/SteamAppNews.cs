@@ -23,7 +23,7 @@ namespace SteamWebApiLib.Models.News
         /// The number of all news items of the app, not only of the returned ones.
         /// </summary>
         [JsonProperty("count")]
-        public int Count { get; set; }
+        public long Count { get; set; }
 
 
         /// <summary>
