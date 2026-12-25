@@ -166,7 +166,7 @@ namespace SteamWebApiLib.Models.Common
         public override int GetHashCode() => HashCode.Combine(Id, Type);
 
         /// <inheritdoc/>
-        public override string ToString() => Name ?? string.Empty;
+        public override string? ToString() => Name ?? string.Empty;
 
         #endregion
     }

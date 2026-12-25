@@ -328,7 +328,7 @@ namespace SteamWebApiLib.Models.AppDetails
         public override int GetHashCode() => HashCode.Combine(SteamAppId, Type);
 
         /// <inheritdoc/>
-        public override string ToString() => Name ?? string.Empty;
+        public override string? ToString() => Name ?? string.Empty;
 
         #endregion
     }
