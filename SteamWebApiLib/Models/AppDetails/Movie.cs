@@ -41,11 +41,7 @@ namespace SteamWebApiLib.Models.AppDetails
         /// The address of the DASH stream in AV1, or null if Steam sent no valid address.
         /// </summary>
         [JsonIgnore]
-        public Uri? DashAv1
-        {
-            get => WebLink.Parse(DashAv1Internal);
-            set => DashAv1Internal = value?.OriginalString;
-        }
+        public Uri? DashAv1 => WebLink.Parse(DashAv1Internal);
 
         [JsonProperty("dash_h264")]
         internal string? DashH264Internal { get; set; }
@@ -54,11 +50,7 @@ namespace SteamWebApiLib.Models.AppDetails
         /// The address of the DASH stream in H.264, or null if Steam sent no valid address.
         /// </summary>
         [JsonIgnore]
-        public Uri? DashH264
-        {
-            get => WebLink.Parse(DashH264Internal);
-            set => DashH264Internal = value?.OriginalString;
-        }
+        public Uri? DashH264 => WebLink.Parse(DashH264Internal);
 
         [JsonProperty("hls_h264")]
         internal string? HlsH264Internal { get; set; }
@@ -67,11 +59,7 @@ namespace SteamWebApiLib.Models.AppDetails
         /// The address of the HLS stream in H.264, or null if Steam sent no valid address.
         /// </summary>
         [JsonIgnore]
-        public Uri? HlsH264
-        {
-            get => WebLink.Parse(HlsH264Internal);
-            set => HlsH264Internal = value?.OriginalString;
-        }
+        public Uri? HlsH264 => WebLink.Parse(HlsH264Internal);
 
         /// <summary>
         /// Whether Steam highlights the video.
