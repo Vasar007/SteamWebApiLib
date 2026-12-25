@@ -21,11 +21,7 @@ public sealed class Metacritic
     /// The address of the page with the reviews, or null if Steam sent no valid address.
     /// </summary>
     [JsonIgnore]
-    public Uri? Url
-    {
-        get => WebLink.Parse(UrlInternal);
-        set => UrlInternal = value?.OriginalString;
-    }
+    public Uri? Url => WebLink.Parse(UrlInternal);
 
 
     /// <summary>

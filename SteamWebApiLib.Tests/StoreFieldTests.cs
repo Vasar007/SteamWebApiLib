@@ -1,7 +1,5 @@
 using System;
-using System.Text.Json;
 using System.Threading.Tasks;
-using SteamWebApiLib.Models.AppDetails;
 using SteamWebApiLib.Models.Requests;
 using SteamWebApiLib.Tests.Helpers.Stubs.Http;
 using Xunit;
@@ -87,22 +85,6 @@ public sealed class StoreFieldTests
         // Assert.
         Assert.Null(app.CapsuleImage);
         Assert.Equal("Game", app.Name);
-    }
-
-    [Fact]
-    public void Deserialize_AppFromAnotherSerializer_KeepsTheLinks()
-    {
-        // Arrange.
-        var trailer = new Uri("https://video.invalid/h264.m3u8?t=1");
-        var image = new Uri("https://images.invalid/wide.jpg");
-        var app = new SteamApp { CapsuleImage = image, Movies = [new Movie { HlsH264 = trailer }] };
-
-        // Act.
-        var restored = JsonSerializer.Deserialize<SteamApp>(JsonSerializer.Serialize(app));
-
-        // Assert.
-        Assert.Equal(image, restored?.CapsuleImage);
-        Assert.Equal(trailer, restored?.Movies?[0].HlsH264);
     }
 
     [Fact]

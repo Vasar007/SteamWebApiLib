@@ -88,11 +88,7 @@ namespace SteamWebApiLib.Models.AppDetails
         /// The URL of the wide image for lists, or null if Steam sent no valid address.
         /// </summary>
         [JsonIgnore]
-        public Uri? CapsuleImage
-        {
-            get => WebLink.Parse(CapsuleImageInternal);
-            set => CapsuleImageInternal = value?.OriginalString;
-        }
+        public Uri? CapsuleImage => WebLink.Parse(CapsuleImageInternal);
 
         [JsonProperty("capsule_imagev5")]
         internal string? CapsuleImageV5Internal { get; set; }
@@ -101,11 +97,7 @@ namespace SteamWebApiLib.Models.AppDetails
         /// The URL of the small image for lists, or null if Steam sent no valid address.
         /// </summary>
         [JsonIgnore]
-        public Uri? CapsuleImageV5
-        {
-            get => WebLink.Parse(CapsuleImageV5Internal);
-            set => CapsuleImageV5Internal = value?.OriginalString;
-        }
+        public Uri? CapsuleImageV5 => WebLink.Parse(CapsuleImageV5Internal);
 
         /// <summary>
         /// The app's website.
@@ -237,11 +229,7 @@ namespace SteamWebApiLib.Models.AppDetails
         /// The URL of the original background image, or null if Steam sent no valid address.
         /// </summary>
         [JsonIgnore]
-        public Uri? BackgroundRaw
-        {
-            get => WebLink.Parse(BackgroundRawInternal);
-            set => BackgroundRawInternal = value?.OriginalString;
-        }
+        public Uri? BackgroundRaw => WebLink.Parse(BackgroundRawInternal);
 
         /// <summary>
         /// The Metacritic score, or null if the store shows none.
