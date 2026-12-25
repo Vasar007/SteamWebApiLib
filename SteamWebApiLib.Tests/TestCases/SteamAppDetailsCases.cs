@@ -1,19 +1,21 @@
-using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace SteamWebApiLib.Tests.TestCases
 {
-    internal sealed class SteamAppDetailsCases : List<Object[]>
+    internal sealed class SteamAppDetailsCases : TestCaseSource<LocalizedRequest>
     {
         public SteamAppDetailsCases()
         {
+        }
+
+        public override IEnumerable<LocalizedRequest> GetCases()
+        {
             var locales = new StoreLocaleCases();
-            foreach (var app in new SteamAppIdCases())
+            foreach (var appId in new SteamAppIdCases().GetCases())
             {
-                foreach (var locale in locales)
+                foreach (var locale in locales.GetCases())
                 {
-                    Add(app.Concat(locale).ToArray());
+                    yield return new LocalizedRequest(appId, locale);
                 }
             }
         }

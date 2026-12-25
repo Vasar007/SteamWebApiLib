@@ -4,12 +4,18 @@ using SteamWebApiLib;
 
 namespace SteamWebApiLib.Tests.TestCases
 {
-    internal sealed class StoreLocaleCases : List<Object[]>
+    public sealed record StoreLocale(CountryCode Country, Language Language, String Query);
+
+    internal sealed class StoreLocaleCases : TestCaseSource<StoreLocale>
     {
         public StoreLocaleCases()
         {
-            Add(new Object[] { CountryCode.USA, Language.English, "cc=US&l=english" });
-            Add(new Object[] { CountryCode.Germany, Language.German, "cc=DE&l=german" });
+        }
+
+        public override IEnumerable<StoreLocale> GetCases()
+        {
+            yield return new StoreLocale(CountryCode.USA, Language.English, "cc=US&l=english");
+            yield return new StoreLocale(CountryCode.Germany, Language.German, "cc=DE&l=german");
         }
     }
 }

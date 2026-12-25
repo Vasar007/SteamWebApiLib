@@ -3,20 +3,26 @@ using System.Collections.Generic;
 
 namespace SteamWebApiLib.Tests.TestCases
 {
-    internal sealed class FeaturedSectionCases : List<Object[]>
+    public sealed record FeaturedSection(String Method, String Json);
+
+    internal sealed class FeaturedSectionCases : TestCaseSource<FeaturedSection>
     {
         public FeaturedSectionCases()
         {
-            Add(new Object[] { "featured", @"""large_capsules"":[]" });
-            Add(new Object[] { "featured", @"""featured_win"":[]" });
-            Add(new Object[] { "featured", @"""featured_mac"":[]" });
-            Add(new Object[] { "featured", @"""featured_linux"":[]" });
-            Add(new Object[] { "featuredcategories", @"""specials"":{}" });
-            Add(new Object[] { "featuredcategories", @"""coming_soon"":{}" });
-            Add(new Object[] { "featuredcategories", @"""top_sellers"":{}" });
-            Add(new Object[] { "featuredcategories", @"""new_releases"":{}" });
-            Add(new Object[] { "featuredcategories", @"""genres"":{}" });
-            Add(new Object[] { "featuredcategories", @"""trailerslideshow"":{}" });
+        }
+
+        public override IEnumerable<FeaturedSection> GetCases()
+        {
+            yield return new FeaturedSection("featured", @"""large_capsules"":[]");
+            yield return new FeaturedSection("featured", @"""featured_win"":[]");
+            yield return new FeaturedSection("featured", @"""featured_mac"":[]");
+            yield return new FeaturedSection("featured", @"""featured_linux"":[]");
+            yield return new FeaturedSection("featuredcategories", @"""specials"":{}");
+            yield return new FeaturedSection("featuredcategories", @"""coming_soon"":{}");
+            yield return new FeaturedSection("featuredcategories", @"""top_sellers"":{}");
+            yield return new FeaturedSection("featuredcategories", @"""new_releases"":{}");
+            yield return new FeaturedSection("featuredcategories", @"""genres"":{}");
+            yield return new FeaturedSection("featuredcategories", @"""trailerslideshow"":{}");
         }
     }
 }

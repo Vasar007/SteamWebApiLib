@@ -62,16 +62,17 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(TextRouteCases))]
-        public async Task Requests_StrictJson_IgnoreNewSteamFields(String route)
+        public async Task Requests_StrictJson_IgnoreNewSteamFields(TestCase<TextRoute> testCase)
         {
             // Arrange.
+            var route = testCase.Value;
             const String text = "Game";
-            var content = new StringContent(TextRouteCases.GetBody(route, text));
+            var content = new StringContent(route.GetBody(text));
             using (new StrictJsonScope())
             using (var fixture = ResponseFixture.ForContent(content))
             {
                 // Act.
-                var actual = await TextRouteCases.ReadTextAsync(route, fixture.Client);
+                var actual = await route.ReadTextAsync(fixture.Client);
 
                 // Assert.
                 Assert.Equal(text, actual);

@@ -3,17 +3,23 @@ using System.Collections.Generic;
 
 namespace SteamWebApiLib.Tests.TestCases
 {
-    internal sealed class RequiredAgeCases : List<Object[]>
+    public sealed record RequiredAge(String Json, Int32 Expected);
+
+    internal sealed class RequiredAgeCases : TestCaseSource<RequiredAge>
     {
         public RequiredAgeCases()
         {
-            Add(new Object[] { "18", 18 });
-            Add(new Object[] { @"""18""", 18 });
-            Add(new Object[] { @""" 18 """, 18 });
-            Add(new Object[] { @"""17+""", 17 });
-            Add(new Object[] { @""" 17+ """, 17 });
-            Add(new Object[] { @"""""", 0 });
-            Add(new Object[] { "null", 0 });
+        }
+
+        public override IEnumerable<RequiredAge> GetCases()
+        {
+            yield return new RequiredAge("18", 18);
+            yield return new RequiredAge(@"""18""", 18);
+            yield return new RequiredAge(@""" 18 """, 18);
+            yield return new RequiredAge(@"""17+""", 17);
+            yield return new RequiredAge(@""" 17+ """, 17);
+            yield return new RequiredAge(@"""""", 0);
+            yield return new RequiredAge("null", 0);
         }
     }
 }

@@ -3,12 +3,16 @@ using System.Collections.Generic;
 
 namespace SteamWebApiLib.Tests.TestCases
 {
-    internal sealed class CatalogUtf8HeaderCases : List<Object[]>
+    internal sealed class CatalogUtf8HeaderCases : TestCaseSource<String>
     {
         public CatalogUtf8HeaderCases()
         {
-            Add(new Object[] { "application/json" });
-            Add(new Object[] { "application/json; charset=\"utf-8\"" });
+        }
+
+        public override IEnumerable<String> GetCases()
+        {
+            yield return "application/json";
+            yield return "application/json; charset=\"utf-8\"";
         }
     }
 }

@@ -27,16 +27,17 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(ReviewInputCases))]
-        public async Task GetReviewsAsync_RequestOptions_SendsServiceInput(String name)
+        public async Task GetReviewsAsync_RequestOptions_SendsServiceInput(TestCase<ReviewInput> testCase)
         {
             // Arrange.
+            var review = testCase.Value;
             using (var fixture = new ReviewsFixture(SteamResponses.Reviews))
             {
                 // Act.
-                await fixture.Client.GetReviewsAsync(ReviewInputCases.GetRequest(name));
+                await fixture.Client.GetReviewsAsync(review.Request);
 
                 // Assert.
-                Assert.Equal(JToken.Parse(ReviewInputCases.GetInput(name)), Assert.Single(fixture.Inputs), JToken.EqualityComparer);
+                Assert.Equal(JToken.Parse(review.Input), Assert.Single(fixture.Inputs), JToken.EqualityComparer);
             }
         }
 
@@ -126,9 +127,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(NewsLengthCases))]
-        public async Task GetAppNewsAsync_ExplicitMaxLength_SendsLengthAndCount(Int32 length)
+        public async Task GetAppNewsAsync_ExplicitMaxLength_SendsLengthAndCount(TestCase<Int32> testCase)
         {
             // Arrange.
+            var length = testCase.Value;
             const Int32 count = 1;
             var url = NewsUrl + $"&count={count}&maxlength={length}";
             var request = new GetNewsRequest(AppId) { Count = count, MaxLength = length };
@@ -210,13 +212,14 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(CountryCodeCases))]
-        public async Task GetFeaturedAppsAsync_EachCountry_SendsIsoCode(CountryCode country, String code)
+        public async Task GetFeaturedAppsAsync_EachCountry_SendsIsoCode(TestCase<CountryIsoCode> testCase)
         {
             // Arrange.
-            using (var fixture = SteamClientFixture.ForResponse($"{Store}/api/featured?cc={code}", SteamResponses.FeaturedApps))
+            var country = testCase.Value;
+            using (var fixture = SteamClientFixture.ForResponse($"{Store}/api/featured?cc={country.Code}", SteamResponses.FeaturedApps))
             {
                 // Act.
-                await fixture.Client.GetFeaturedAppsAsync(country);
+                await fixture.Client.GetFeaturedAppsAsync(country.Country);
 
                 // Assert.
                 Assert.Equal(1, fixture.CallCount);
@@ -240,17 +243,18 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(TextRouteCases))]
-        public async Task Requests_BasePathEndsWithSlash_KeepThePathAndSendSingleSlash(String route)
+        public async Task Requests_BasePathEndsWithSlash_KeepThePathAndSendSingleSlash(TestCase<TextRoute> testCase)
         {
             // Arrange.
-            var body = TextRouteCases.GetBody(route, "Game");
+            var route = testCase.Value;
+            var body = route.GetBody("Game");
             using (var fixture = RequestClients.WithBasePath("/proxy/", body, out var addresses))
             {
                 // Act.
-                await TextRouteCases.ReadTextAsync(route, fixture.Client);
+                await route.ReadTextAsync(fixture.Client);
 
                 // Assert.
-                Assert.Equal(TextRouteCases.GetAddress(route, "/proxy"), Assert.Single(addresses));
+                Assert.Equal(route.GetAddress("/proxy"), Assert.Single(addresses));
             }
         }
 

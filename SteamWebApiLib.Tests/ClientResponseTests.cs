@@ -65,10 +65,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(InvalidDetailsCases))]
-        public async Task GetSteamAppAsync_InvalidDetails_ThrowsBadRequest(String problem)
+        public async Task GetSteamAppAsync_InvalidDetails_ThrowsBadRequest(TestCase<InvalidResponse> testCase)
         {
             // Arrange.
-            var body = InvalidDetailsCases.GetBody(problem);
+            var body = testCase.Value.Body;
 
             using (var fixture = ResponseFixture.ForJson(AppUrl, body, RequestedId))
             {
@@ -97,18 +97,19 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(RequiredAgeCases))]
-        public async Task GetSteamAppAsync_UnusualRequiredAge_KeepsAppDetails(String json, Int32 expected)
+        public async Task GetSteamAppAsync_UnusualRequiredAge_KeepsAppDetails(TestCase<RequiredAge> testCase)
         {
             // Arrange.
-            var body = @"{""$id"":{""success"":true,""data"":{""required_age"":" + json + @",""steam_appid"":$id}}}";
+            var age = testCase.Value;
+            var body = @"{""$id"":{""success"":true,""data"":{""required_age"":" + age.Json + @",""steam_appid"":$id}}}";
             using (var fixture = ResponseFixture.ForJson(AppUrl, body, RequestedId))
             {
                 // Act.
                 var app = await fixture.Client.GetSteamAppAsync(RequestedId);
 
                 // Assert.
-                Assert.Equal(expected, app.RequiredAge);
-                Assert.Contains($@"""required_age"":{expected},", JsonConvert.SerializeObject(app));
+                Assert.Equal(age.Expected, app.RequiredAge);
+                Assert.Contains($@"""required_age"":{age.Expected},", JsonConvert.SerializeObject(app));
             }
         }
 
@@ -138,10 +139,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(InvalidDetailsCases))]
-        public async Task GetPackageInfoAsync_InvalidDetails_ThrowsBadRequest(String problem)
+        public async Task GetPackageInfoAsync_InvalidDetails_ThrowsBadRequest(TestCase<InvalidResponse> testCase)
         {
             // Arrange.
-            var body = InvalidDetailsCases.GetBody(problem);
+            var body = testCase.Value.Body;
 
             using (var fixture = ResponseFixture.ForJson(PackageUrl, body, RequestedId))
             {
@@ -196,10 +197,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(InvalidNewsCases))]
-        public async Task GetAppNewsAsync_MissingOrMismatchedNews_ThrowsBadRequest(String problem)
+        public async Task GetAppNewsAsync_MissingOrMismatchedNews_ThrowsBadRequest(TestCase<InvalidResponse> testCase)
         {
             // Arrange.
-            var body = InvalidNewsCases.GetBody(problem);
+            var body = testCase.Value.Body;
             var request = new GetNewsRequest(RequestedId);
 
             using (var fixture = ResponseFixture.ForJson(NewsUrl, body, RequestedId))
@@ -235,10 +236,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(InvalidReviewsCases))]
-        public async Task GetReviewsAsync_ResponseWithoutPage_ThrowsBadRequest(String problem)
+        public async Task GetReviewsAsync_ResponseWithoutPage_ThrowsBadRequest(TestCase<InvalidResponse> testCase)
         {
             // Arrange.
-            var body = InvalidReviewsCases.GetBody(problem);
+            var body = testCase.Value.Body;
             var request = new GetReviewsRequest(RequestedId);
 
             using (var fixture = new ReviewsFixture(body))
@@ -269,11 +270,12 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(ReviewCounterCases))]
-        public async Task GetReviewsAsync_CounterOutsideInt32_KeepsReviewPage(String json, Int32 expected)
+        public async Task GetReviewsAsync_CounterOutsideInt32_KeepsReviewPage(TestCase<ReviewCounter> testCase)
         {
             // Arrange.
+            var counter = testCase.Value;
             var body = @"{""response"":{""reviews"":[{""votes_up"":$n,""votes_funny"":$n,""comment_count"":$n,""review"":""Fun""}]}}";
-            using (var fixture = new ReviewsFixture(body.Replace("$n", json)))
+            using (var fixture = new ReviewsFixture(body.Replace("$n", counter.Json)))
             {
                 // Act.
                 var page = await fixture.Client.GetReviewsAsync(new GetReviewsRequest(RequestedId));
@@ -281,9 +283,9 @@ namespace SteamWebApiLib.Tests
                 // Assert.
                 Assert.NotNull(page.Reviews);
                 var review = Assert.Single(page.Reviews);
-                Assert.Equal(expected, review.VotesUp);
-                Assert.Equal(expected, review.VotesFunny);
-                Assert.Equal(expected, review.CommentCount);
+                Assert.Equal(counter.Expected, review.VotesUp);
+                Assert.Equal(counter.Expected, review.VotesFunny);
+                Assert.Equal(counter.Expected, review.CommentCount);
                 Assert.Equal("Fun", review.Comment);
             }
         }
@@ -310,14 +312,15 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(FeaturedSectionCases))]
-        public async Task FeaturedRequests_OnlyOneSection_AcceptResponse(String method, String section)
+        public async Task FeaturedRequests_OnlyOneSection_AcceptResponse(TestCase<FeaturedSection> testCase)
         {
             // Arrange.
-            var body = @"{""status"":1," + section + "}";
-            using (var fixture = ResponseFixture.ForJson($"{Store}/api/{method}", body))
+            var section = testCase.Value;
+            var body = @"{""status"":1," + section.Json + "}";
+            using (var fixture = ResponseFixture.ForJson($"{Store}/api/{section.Method}", body))
             {
                 // Act.
-                Task request = method == "featured"
+                Task request = section.Method == "featured"
                     ? fixture.Client.GetFeaturedAppsAsync()
                     : fixture.Client.GetFeaturedCategoriesAsync();
                 await request;

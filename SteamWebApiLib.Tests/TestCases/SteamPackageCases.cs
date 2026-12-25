@@ -1,17 +1,20 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace SteamWebApiLib.Tests.TestCases
 {
-    internal sealed class SteamPackageCases : List<Object[]>
+    internal sealed class SteamPackageCases : TestCaseSource<LocalizedRequest>
     {
         public SteamPackageCases()
         {
+        }
+
+        public override IEnumerable<LocalizedRequest> GetCases()
+        {
             const Int32 dontStarvePackage = 68179;
-            foreach (var locale in new StoreLocaleCases())
+            foreach (var locale in new StoreLocaleCases().GetCases())
             {
-                Add(new Object[] { dontStarvePackage }.Concat(locale).ToArray());
+                yield return new LocalizedRequest(dontStarvePackage, locale);
             }
         }
     }

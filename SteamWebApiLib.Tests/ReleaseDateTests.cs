@@ -1,5 +1,5 @@
-using System;
 using SteamWebApiLib.Models.Common;
+using SteamWebApiLib.Tests.TestCases;
 using Xunit;
 
 namespace SteamWebApiLib.Tests
@@ -11,18 +11,15 @@ namespace SteamWebApiLib.Tests
         }
 
         [Theory]
-        [InlineData(null, false, "")]
-        [InlineData(" ", false, "")]
-        [InlineData("", true, "Coming Soon")]
-        [InlineData("Q3 2027", true, "Q3 2027")]
-        [InlineData("18 May, 2015", false, "18 May, 2015")]
-        public void ToString_DateAndStatus_ShowsOnlyKnownFacts(String? date, Boolean comingSoon, String expected)
+        [ClassData(typeof(ReleaseDateCases))]
+        public void ToString_DateAndStatus_ShowsOnlyKnownFacts(TestCase<ReleaseDateText> testCase)
         {
             // Arrange.
-            var release = new ReleaseDate { Date = date, ComingSoon = comingSoon };
+            var text = testCase.Value;
+            var release = new ReleaseDate { Date = text.Date, ComingSoon = text.ComingSoon };
 
             // Act & Assert.
-            Assert.Equal(expected, release.ToString());
+            Assert.Equal(text.Expected, release.ToString());
         }
     }
 }

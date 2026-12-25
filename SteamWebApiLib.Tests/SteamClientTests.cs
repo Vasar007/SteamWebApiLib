@@ -80,9 +80,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(SteamAppIdCases))]
-        public async Task GetAppNewsAsync_DefaultRequest_ReturnsNewsForTheRequestedApp(Int32 appId)
+        public async Task GetAppNewsAsync_DefaultRequest_ReturnsNewsForTheRequestedApp(TestCase<Int32> testCase)
         {
             // Arrange.
+            var appId = testCase.Value;
             var url = $"{SteamClientFixture.ApiUrl}/ISteamNews/GetNewsForApp/v0002/?format=json&appid={appId}";
             var request = new GetNewsRequest(appId);
             using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.News, appId))
@@ -124,18 +125,15 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(StoreLocaleCases))]
-        public async Task GetFeaturedAppsAsync_WithLocale_ReturnsAppsForEachPlatform(
-            CountryCode countryCode,
-            Language language,
-            String expectedQuery
-        )
+        public async Task GetFeaturedAppsAsync_WithLocale_ReturnsAppsForEachPlatform(TestCase<StoreLocale> testCase)
         {
             // Arrange.
-            var url = $"{SteamClientFixture.StoreUrl}/api/featured?{expectedQuery}";
+            var locale = testCase.Value;
+            var url = $"{SteamClientFixture.StoreUrl}/api/featured?{locale.Query}";
             using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.FeaturedApps))
             {
                 // Act.
-                var featuredApps = await fixture.Client.GetFeaturedAppsAsync(countryCode, language);
+                var featuredApps = await fixture.Client.GetFeaturedAppsAsync(locale.Country, locale.Language);
 
                 // Assert.
                 Assert.Equal(1, fixture.CallCount);
@@ -187,19 +185,15 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(SteamPackageCases))]
-        public async Task GetPackageInfoAsync_WithLocale_ReturnsTheRequestedPackageAndItsApps(
-            Int32 packageId,
-            CountryCode countryCode,
-            Language language,
-            String expectedQuery
-        )
+        public async Task GetPackageInfoAsync_WithLocale_ReturnsTheRequestedPackageAndItsApps(TestCase<LocalizedRequest> testCase)
         {
             // Arrange.
-            var url = $"{SteamClientFixture.StoreUrl}/api/packagedetails?packageids={packageId}&{expectedQuery}";
+            var (packageId, locale) = testCase.Value;
+            var url = $"{SteamClientFixture.StoreUrl}/api/packagedetails?packageids={packageId}&{locale.Query}";
             using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.Package, packageId))
             {
                 // Act.
-                var packageInfo = await fixture.Client.GetPackageInfoAsync(packageId, countryCode, language);
+                var packageInfo = await fixture.Client.GetPackageInfoAsync(packageId, locale.Country, locale.Language);
 
                 // Assert.
                 Assert.Equal(1, fixture.CallCount);
@@ -234,9 +228,10 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(SteamAppIdCases))]
-        public async Task GetReviewsAsync_DefaultFilters_MapsTotalsVotesAndAuthorPlayTime(Int32 appId)
+        public async Task GetReviewsAsync_DefaultFilters_MapsTotalsVotesAndAuthorPlayTime(TestCase<Int32> testCase)
         {
             // Arrange.
+            var appId = testCase.Value;
             var request = new GetReviewsRequest(appId);
             using (var fixture = new ReviewsFixture(SteamResponses.Reviews))
             {
@@ -281,19 +276,15 @@ namespace SteamWebApiLib.Tests
 
         [Theory]
         [ClassData(typeof(SteamAppDetailsCases))]
-        public async Task GetSteamAppAsync_WithLocale_MapsGameDetailsAndSystemRequirements(
-            Int32 appId,
-            CountryCode countryCode,
-            Language language,
-            String expectedQuery
-        )
+        public async Task GetSteamAppAsync_WithLocale_MapsGameDetailsAndSystemRequirements(TestCase<LocalizedRequest> testCase)
         {
             // Arrange.
-            var url = $"{SteamClientFixture.StoreUrl}/api/appdetails?appids={appId}&{expectedQuery}";
+            var (appId, locale) = testCase.Value;
+            var url = $"{SteamClientFixture.StoreUrl}/api/appdetails?appids={appId}&{locale.Query}";
             using (var fixture = SteamClientFixture.ForResponse(url, SteamResponses.AppDetails, appId))
             {
                 // Act.
-                var steamApp = await fixture.Client.GetSteamAppAsync(appId, countryCode, language);
+                var steamApp = await fixture.Client.GetSteamAppAsync(appId, locale.Country, locale.Language);
 
                 // Assert.
                 Assert.Equal(1, fixture.CallCount);

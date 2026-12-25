@@ -50,14 +50,15 @@ namespace SteamWebApiLib.Tests
         }
 
         [Theory]
-        [ClassData(typeof(FeaturedSections))]
-        public void FeaturedApps_AllowsNullEntriesInJsonAndInThePublicContract(String field, String propertyName)
+        [ClassData(typeof(FeaturedFieldCases))]
+        public void FeaturedApps_AllowsNullEntriesInJsonAndInThePublicContract(TestCase<FeaturedField> testCase)
         {
-            var json = $@"{{""{field}"":{FeaturedItems}}}";
+            var field = testCase.Value;
+            var json = $@"{{""{field.Name}"":{FeaturedItems}}}";
             var featured = FeaturedApps.FromJson(json);
 
             Assert.NotNull(featured);
-            AssertNullableEntries(featured, propertyName);
+            AssertNullableEntries(featured, field.PropertyName);
         }
 
         [Fact]
