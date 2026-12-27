@@ -41,9 +41,9 @@ Review changes to the pin in a pull request. Run the tests and compare the build
 [scan]: ../.github/workflows/codeql-analysis.yml
 [release]: ../.github/workflows/release.yml
 [tools]: ../.github/actions/nuget-tools/action.yml
-[guide]: https://github.com/Vasar007/Vtilities/blob/5c30855ee356c396ad7c3c7fe3a4700edc39023f/Docs/Vtilities%20-%20NuGet.md
+[guide]: https://github.com/Vasar007/Vtilities/blob/feed7a65d7922a4bf30b018eac2dedd6199d32a8/Docs/Vtilities%20-%20NuGet.md
 [project]: ../SteamWebApiLib/SteamWebApiLib.csproj
-[inspect]: https://github.com/Vasar007/Vtilities/blob/5c30855ee356c396ad7c3c7fe3a4700edc39023f/Sources/NuGet/release.py
+[inspect]: https://github.com/Vasar007/Vtilities/blob/feed7a65d7922a4bf30b018eac2dedd6199d32a8/Sources/NuGet/release.py
 
 ## Set up the publisher
 
@@ -79,7 +79,7 @@ Publishing a draft triggers the workflow for either release type.
 ## Recover a failed upload
 
 The workflow sends the library before its separate symbol package.
-NuGet can accept an upload before the index returns it. The tool waits up to 15 minutes per group.
+NuGet can accept an upload before the index returns it. The tool waits up to 30 minutes per group.
 Each publish attempt saves its upload history in a `nuget-publish-N` artifact.
 
 1. If publication fails, keep the original packages and journals. Wait for indexing.

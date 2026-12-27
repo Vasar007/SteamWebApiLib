@@ -6,7 +6,7 @@ runs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: Vasar007/Vtilities
-        ref: 5c30855ee356c396ad7c3c7fe3a4700edc39023f
+        ref: feed7a65d7922a4bf30b018eac2dedd6199d32a8
         path: .tools
         persist-credentials: false
         sparse-checkout-cone-mode: false
