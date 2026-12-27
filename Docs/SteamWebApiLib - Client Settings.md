@@ -14,7 +14,7 @@ Create one `SteamApiClient`, set its limits and handle its errors.
 
 Create one client and use it for the whole life of the application. Several threads can call it at the same time.
 A new client for each call opens new connections each time.
-The client stops using a connection after 15 minutes. The next connection asks DNS for the address of Steam again.
+The client reuses a connection for 15 minutes at most. A new connection asks DNS for the address of Steam again.
 
 ```csharp
 using var client = new SteamApiClient(new SteamApiConfig
@@ -133,6 +133,7 @@ The first handler gets all requests except the catalog. The second handler gets 
 - After the call returns, the client owns both handlers and disposes of them. If the call throws, dispose of them yourself.
 - If you want compressed responses, set `AutomaticDecompression` in your handlers. Only the default client turns it on by itself.
 - If you keep the client for a long time, limit the age of a connection with `SocketsHttpHandler.PooledConnectionLifetime`. The default client uses 15 minutes.
+- The default client uses `SocketsHttpHandler` on every platform. If an Android application needs the proxy of the device, pass two `HttpClientHandler` objects.
 
 ## Trimmed and Native AOT applications
 
