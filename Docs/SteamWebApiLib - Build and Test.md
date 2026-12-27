@@ -114,4 +114,4 @@ The [shared verifier][symbols] compares the DLL, the PDB and the tracked sources
 [runs]: https://github.com/Vasar007/SteamWebApiLib/actions/workflows/build.yml
 [benchmarks]: ../SteamWebApiLib.Benchmarks/ClientBenchmarks.cs
 [studies]: https://github.com/Vasar007/SteamWebApiLib/wiki/Performance-Optimization-and-Bug-Hunting
-[symbols]: https://github.com/Vasar007/Vtilities/blob/5c30855ee356c396ad7c3c7fe3a4700edc39023f/Sources/NuGet/VerifySymbols.cs
+[symbols]: https://github.com/Vasar007/Vtilities/blob/feed7a65d7922a4bf30b018eac2dedd6199d32a8/Sources/NuGet/VerifySymbols.cs
