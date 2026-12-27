@@ -41,9 +41,9 @@ Review changes to the pin in a pull request. Run the tests and compare the build
 [scan]: ../.github/workflows/codeql-analysis.yml
 [release]: ../.github/workflows/release.yml
 [tools]: ../.github/actions/nuget-tools/action.yml
-[guide]: https://github.com/Vasar007/Vtilities/blob/e216df01c70068176bd4edb887c7368a2a094d28/Docs/Vtilities%20-%20NuGet.md
+[guide]: https://github.com/Vasar007/Vtilities/blob/5c30855ee356c396ad7c3c7fe3a4700edc39023f/Docs/Vtilities%20-%20NuGet.md
 [project]: ../SteamWebApiLib/SteamWebApiLib.csproj
-[inspect]: https://github.com/Vasar007/Vtilities/blob/e216df01c70068176bd4edb887c7368a2a094d28/Sources/NuGet/release.py
+[inspect]: https://github.com/Vasar007/Vtilities/blob/5c30855ee356c396ad7c3c7fe3a4700edc39023f/Sources/NuGet/release.py
 
 ## Set up the publisher
 

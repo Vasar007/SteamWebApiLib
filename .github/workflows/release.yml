@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nuget-${{ github.ref }}
+  group: nuget-publish
   cancel-in-progress: false
 
 jobs:

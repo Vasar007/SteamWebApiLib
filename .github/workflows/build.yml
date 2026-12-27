@@ -63,11 +63,12 @@ jobs:
           import os
           from pathlib import Path
           from Sources.NuGet.release import inspect_packages
+          from Sources.NuGet.release_plan import Package
 
           folder = Path("artifacts")
           package, = folder.glob("SteamWebApiLib.*.nupkg")
           version = package.stem.removeprefix("SteamWebApiLib.")
-          inspect_packages(version, os.environ["GITHUB_SHA"], ["SteamWebApiLib"], None, folder)
+          inspect_packages(os.environ["GITHUB_SHA"], [Package("SteamWebApiLib", version)], folder)
           PY
       - name: Test release recovery offline
         if: matrix.os == 'ubuntu-latest' && matrix.configuration == 'Release'
