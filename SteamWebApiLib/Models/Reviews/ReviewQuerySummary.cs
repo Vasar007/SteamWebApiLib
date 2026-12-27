@@ -16,35 +16,35 @@ public class ReviewQuerySummary
 
     /// <summary>
     /// The numeric rating from Steam.
-    /// It is zero if this is not the first page or the request does not use <see cref="ReviewType.All"/>.
+    /// Steam sends it only with the first page and only for <see cref="ReviewType.All"/>. Otherwise it is zero.
     /// </summary>
     [JsonProperty("review_score")]
     public int ReviewScore { get; set; }
 
     /// <summary>
     /// The label for the review score.
-    /// It is null if this is not the first page or the request does not use <see cref="ReviewType.All"/>.
+    /// Steam sends it only with the first page and only for <see cref="ReviewType.All"/>. Otherwise it is null.
     /// </summary>
     [JsonProperty("review_score_desc")]
     public string? ReviewScoreDescription { get; set; }
 
     /// <summary>
     /// The total number of positive reviews.
-    /// It is zero if this is not the first page or the request does not use <see cref="ReviewType.All"/>.
+    /// Steam sends it only with the first page and only for <see cref="ReviewType.All"/>. Otherwise it is zero.
     /// </summary>
     [JsonProperty("total_positive")]
     public int TotalPositive { get; set; }
 
     /// <summary>
     /// The total number of negative reviews.
-    /// It is zero if this is not the first page or the request does not use <see cref="ReviewType.All"/>.
+    /// Steam sends it only with the first page and only for <see cref="ReviewType.All"/>. Otherwise it is zero.
     /// </summary>
     [JsonProperty("total_negative")]
     public int TotalNegative { get; set; }
 
     /// <summary>
     /// The total number of reviews for the query.
-    /// It is zero if this is not the first page or the request does not use <see cref="ReviewType.All"/>.
+    /// Steam sends it only with the first page and only for <see cref="ReviewType.All"/>. Otherwise it is zero.
     /// </summary>
     [JsonProperty("total_reviews")]
     public int TotalReviews { get; set; }
