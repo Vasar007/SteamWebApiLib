@@ -66,7 +66,7 @@ public sealed class SteamApiClient : IDisposable
         return new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
-            // A client can live as long as the application. A busy connection never notices a new address in DNS.
+            // .NET reads DNS only when it opens a connection. A client can live long, so limit the age of a connection.
             // https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/http/httpclient-guidelines#dns-behavior
             PooledConnectionLifetime = TimeSpan.FromMinutes(15),
         };
