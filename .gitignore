@@ -334,3 +334,4 @@ ASALocalRun/
 
 # Local copy of the pinned release tools
 /.tools/
+/.worktrees/
