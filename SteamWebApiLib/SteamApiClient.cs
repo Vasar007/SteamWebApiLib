@@ -61,12 +61,18 @@ public sealed class SteamApiClient : IDisposable
     {
     }
 
-    private static HttpClientHandler CreateHandler()
+    private static SocketsHttpHandler CreateHandler()
     {
-        return new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All };
+        return new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            // .NET reads DNS only when it opens a connection. A client can live long, so limit the age of a connection.
+            // https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/http/httpclient-guidelines#dns-behavior
+            PooledConnectionLifetime = TimeSpan.FromMinutes(15),
+        };
     }
 
-    private static HttpClientHandler CreateCatalogHandler()
+    private static SocketsHttpHandler CreateCatalogHandler()
     {
         var handler = CreateHandler();
         // A redirect must never forward the catalog key to another host.
