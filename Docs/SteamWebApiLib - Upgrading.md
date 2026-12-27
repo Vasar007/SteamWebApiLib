@@ -56,7 +56,7 @@ A nonzero `StartOffset` without a cursor now throws `NotSupportedException`.
 ### Requests of the default client
 
 - The client accepts compressed responses. A client from `CreateWithHandlers` keeps the setting of its handlers.
-- The default client reuses a connection for 15 minutes at most. You can [change this limit](SteamWebApiLib%20-%20Client%20Settings.md#limit-the-age-of-a-connection). For this it uses `SocketsHttpHandler`, which can ignore the proxy settings of an Android device. See [how to supply a transport](SteamWebApiLib%20-%20Client%20Settings.md#supply-a-test-transport).
+- The default client reuses a connection for 15 minutes at most. You can [change this limit](SteamWebApiLib%20-%20Client%20Settings.md#limit-the-age-of-a-connection). The client now uses `SocketsHttpHandler`, which can ignore the proxy settings of an Android device. See [how to supply a transport](SteamWebApiLib%20-%20Client%20Settings.md#supply-a-test-transport).
 - A catalog request asks for 50,000 apps. If your test transport compares whole addresses, add `max_results=50000`.
 - The first catalog load needs [more memory for a short time][study].
 

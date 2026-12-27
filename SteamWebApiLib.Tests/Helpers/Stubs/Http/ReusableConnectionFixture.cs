@@ -58,7 +58,7 @@ internal sealed class ReusableConnectionFixture : IAsyncDisposable
         {
             return await _listener.AcceptTcpClientAsync(Token);
         }
-        catch (Exception error) when (error is SocketException or ObjectDisposedException)
+        catch (Exception error) when (error is SocketException or InvalidOperationException)
         {
             // The test stopped the listener.
             return null;

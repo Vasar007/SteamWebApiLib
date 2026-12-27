@@ -4,6 +4,7 @@ Create one `SteamApiClient`, set its limits and handle its errors.
 
 - [Share one client](#share-one-client)
 - [Limit the time](#limit-the-time)
+- [Limit the age of a connection](#limit-the-age-of-a-connection)
 - [Set the retries](#set-the-retries)
 - [Cancel a call](#cancel-a-call)
 - [Handle errors](#handle-errors)
