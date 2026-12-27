@@ -78,7 +78,7 @@ var game = await client.GetSteamAppAsync(440, limit.Token);
 | `JsonException` of Newtonsoft.Json | The response is broken JSON, or a field has a wrong value, for example a price without a final amount. The catalog reports `SteamApiBadRequestException` instead |
 | `TaskCanceledException` with an inner `TimeoutException` | The time limit passed |
 | `OperationCanceledException` without an inner `TimeoutException` | Your token or `Dispose` canceled the call |
-| `InvalidOperationException` | The key or the address for the [catalog](SteamWebApiLib%20-%20Catalog.md#set-the-key) is not valid |
+| `InvalidOperationException` | The key, the address or the page size for the [catalog](SteamWebApiLib%20-%20Catalog.md) is not valid |
 | `ArgumentOutOfRangeException` | The constructor got a `Timeout` or a `ConnectionLifetime` that is not valid |
 
 ```csharp

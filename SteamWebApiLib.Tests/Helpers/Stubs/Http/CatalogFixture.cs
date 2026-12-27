@@ -94,6 +94,20 @@ internal sealed class CatalogFixture : IDisposable
         return new CatalogFixture(CreateConfig(key, origin), fixture => fixture.AddPage(SteamResponses.AppList));
     }
 
+    public static CatalogFixture WithPageSize(Int32 pageSize)
+    {
+        var config = CreateConfig();
+        config.CatalogPageSize = pageSize;
+        return new CatalogFixture(
+            config,
+            fixture =>
+            {
+                fixture.AddPage(CatalogPages.First);
+                fixture.AddPage(CatalogPages.Last);
+            }
+        );
+    }
+
     public static CatalogFixture WithSecondPage(String body, HttpStatusCode status = HttpStatusCode.OK)
     {
         return new CatalogFixture(
