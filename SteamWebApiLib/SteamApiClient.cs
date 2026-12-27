@@ -35,11 +35,10 @@ public sealed class SteamApiClient : IDisposable
 
     // Public host: https://partner.steamgames.com/doc/webapi_overview
     private const string CatalogOrigin = "https://api.steampowered.com";
-    // Steam documents 50000 as the largest page. The default of 10000 needs about four times more requests.
     // Page size and filters: https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList
-    private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/?max_results=50000&include_games=true";
-    private const string AllCategories = "&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
-    private const string GamesOnly = "&include_dlc=false&include_software=false&include_videos=false&include_hardware=false";
+    private const string CatalogUrl = CatalogOrigin + "/IStoreService/GetAppList/v1/?max_results=";
+    private const string AllCategories = "&include_games=true&include_dlc=true&include_software=true&include_videos=true&include_hardware=true";
+    private const string GamesOnly = "&include_games=true&include_dlc=false&include_software=false&include_videos=false&include_hardware=false";
 
     private readonly SteamApiConfig _config;
     private readonly HttpMessageHandler _handler;
@@ -148,7 +147,7 @@ public sealed class SteamApiClient : IDisposable
     /// <remarks>Set <see cref="SteamApiConfig.ApiKey"/> and keep the default Web API address.</remarks>
     /// <param name="token">Cancels the request and any retry delay.</param>
     /// <returns>App IDs and names in catalog order.</returns>
-    /// <exception cref="InvalidOperationException">The API key or Web API address is invalid.</exception>
+    /// <exception cref="InvalidOperationException">The API key, the Web API address or the page size is invalid.</exception>
     /// <exception cref="HttpRequestException">The transport failed or the final HTTP status was not 200.</exception>
     /// <exception cref="SteamApiBadRequestException">The page or its continuation cursor was invalid.</exception>
     /// <exception cref="OperationCanceledException">The caller canceled the request or the request timed out.</exception>
@@ -169,7 +168,13 @@ public sealed class SteamApiClient : IDisposable
             throw new InvalidOperationException("The catalog requires " + CatalogOrigin + ".");
         }
 
-        var pageUrl = CatalogUrl + (_config.CatalogGamesOnly ? GamesOnly : AllCategories);
+        var pageSize = _config.CatalogPageSize;
+        if (pageSize is < 1 or > SteamApiConfig.MaxCatalogPageSize)
+        {
+            throw new InvalidOperationException($"Set SteamApiConfig.CatalogPageSize to a value from 1 to {SteamApiConfig.MaxCatalogPageSize}.");
+        }
+
+        var pageUrl = CatalogUrl + pageSize.ToString(CultureInfo.InvariantCulture) + (_config.CatalogGamesOnly ? GamesOnly : AllCategories);
         var apps = new List<SteamAppBriefInfo>();
         int cursor = 0;
         do
