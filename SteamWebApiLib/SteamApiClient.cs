@@ -55,26 +55,26 @@ public sealed class SteamApiClient : IDisposable
     /// Creates a reusable client for Steam requests.
     /// </summary>
     /// <param name="config">Client settings. Pass null to use the defaults.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><see cref="SteamApiConfig.Timeout"/> is out of range.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <see cref="SteamApiConfig.Timeout"/> or <see cref="SteamApiConfig.ConnectionLifetime"/> is out of range.
+    /// </exception>
     public SteamApiClient(SteamApiConfig? config = null)
-        : this(config ?? new SteamApiConfig(), CreateHandler(), CreateCatalogHandler())
+        : this(config ??= new SteamApiConfig(), CreateHandler(config), CreateCatalogHandler(config))
     {
     }
 
-    private static SocketsHttpHandler CreateHandler()
+    private static SocketsHttpHandler CreateHandler(SteamApiConfig config)
     {
         return new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
-            // .NET reads DNS only when it opens a connection. A client can live long, so limit the age of a connection.
-            // https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/http/httpclient-guidelines#dns-behavior
-            PooledConnectionLifetime = TimeSpan.FromMinutes(15),
+            PooledConnectionLifetime = config.ConnectionLifetime,
         };
     }
 
-    private static SocketsHttpHandler CreateCatalogHandler()
+    private static SocketsHttpHandler CreateCatalogHandler(SteamApiConfig config)
     {
-        var handler = CreateHandler();
+        var handler = CreateHandler(config);
         // A redirect must never forward the catalog key to another host.
         handler.AllowAutoRedirect = false;
         handler.UseCookies = false;
