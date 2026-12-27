@@ -46,6 +46,13 @@ public sealed class SteamApiConfig
     /// </summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
 
+    /// <summary>
+    /// The longest time that the default client reuses one connection. A new connection asks DNS for the address again.
+    /// The client reads it once, at its creation. Handlers from <see cref="SteamApiClient.CreateWithHandlers"/> keep their own limit.
+    /// See the <see href="https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/http/httpclient-guidelines#dns-behavior">guidelines for HttpClient</see>.
+    /// </summary>
+    public TimeSpan ConnectionLifetime { get; set; } = TimeSpan.FromMinutes(15);
+
 
     /// <summary>
     /// Uses the default Steam endpoints and retry policy.

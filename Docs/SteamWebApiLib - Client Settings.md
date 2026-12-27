@@ -14,7 +14,6 @@ Create one `SteamApiClient`, set its limits and handle its errors.
 
 Create one client and use it for the whole life of the application. Several threads can call it at the same time.
 A new client for each call opens new connections each time.
-The client reuses a connection for 15 minutes at most. A new connection asks DNS for the address of Steam again.
 
 ```csharp
 using var client = new SteamApiClient(new SteamApiConfig
@@ -44,6 +43,14 @@ The property requires version 2.1.0. The client reads it once, at its creation.
 One call can take longer than this limit, because each retry and each page of the catalog starts a new limit.
 To limit a whole call, pass a [cancellation token](#cancel-a-call).
 
+## Limit the age of a connection
+
+`SteamApiConfig.ConnectionLifetime` is the longest time that the client reuses one connection. The default is 15 minutes, and most applications can keep it.
+A new connection asks DNS for the address of Steam again, so a client that lives long notices a change.
+
+For no limit, set `Timeout.InfiniteTimeSpan`. With `TimeSpan.Zero`, each request opens its own connection, which is slower.
+The property requires version 2.1.0. The client reads it once, at its creation.
+
 ## Set the retries
 
 The client repeats a request only after an HTTP status of 500 or higher.
@@ -71,7 +78,7 @@ var game = await client.GetSteamAppAsync(440, limit.Token);
 | `TaskCanceledException` with an inner `TimeoutException` | The time limit passed |
 | `OperationCanceledException` without an inner `TimeoutException` | Your token or `Dispose` canceled the call |
 | `InvalidOperationException` | The key or the address for the [catalog](SteamWebApiLib%20-%20Catalog.md#set-the-key) is not valid |
-| `ArgumentOutOfRangeException` | The constructor got a `Timeout` that is not valid |
+| `ArgumentOutOfRangeException` | The constructor got a `Timeout` or a `ConnectionLifetime` that is not valid |
 
 ```csharp
 using System.Net;
@@ -132,7 +139,7 @@ The first handler gets all requests except the catalog. The second handler gets 
 - To test the catalog, use a made-up key of 32 hexadecimal digits and the default address.
 - After the call returns, the client owns both handlers and disposes of them. If the call throws, dispose of them yourself.
 - If you want compressed responses, set `AutomaticDecompression` in your handlers. Only the default client turns it on by itself.
-- If you keep the client for a long time, limit the age of a connection with `SocketsHttpHandler.PooledConnectionLifetime`. The default client uses 15 minutes.
+- `SteamApiConfig.ConnectionLifetime` has no effect on your handlers. If you keep the client for a long time, set `SocketsHttpHandler.PooledConnectionLifetime`.
 - The default client uses `SocketsHttpHandler` on every platform. If an Android application needs the proxy of the device, pass two `HttpClientHandler` objects.
 
 ## Trimmed and Native AOT applications
