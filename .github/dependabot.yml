@@ -1,0 +1,35 @@
+# Dependabot opens its pull requests against the default branch.
+version: 2
+
+updates:
+  # One pull request for each NuGet package.
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - "dependencies"
+      - "code maintenance"
+    assignees:
+      - "Vasar007"
+
+  # One pull request a month for all GitHub Actions.
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/.github/actions/nuget-tools"
+    schedule:
+      interval: "monthly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "ci(deps)"
+    labels:
+      - "dependencies"
+      - "code maintenance"
+    assignees:
+      - "Vasar007"
